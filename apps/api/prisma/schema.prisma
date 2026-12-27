@@ -1,0 +1,554 @@
+// MatchMind initial logical model (see docs/database/erd.md and data-dictionary.md).
+// Physical schema evolves through versioned Prisma migrations.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Competition {
+  id        String   @id @default(cuid())
+  name      String
+  country   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  seasons     Season[]
+  fixtures    Fixture[]
+  suspensions PlayerSuspension[]
+
+  @@index([name])
+}
+
+model Season {
+  id            String   @id @default(cuid())
+  competitionId String
+  label         String
+  startDate     DateTime?
+  endDate       DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  competition      Competition       @relation(fields: [competitionId], references: [id], onDelete: Restrict)
+  fixtures         Fixture[]
+  playerStatistics PlayerStatistics[]
+
+  @@unique([competitionId, label])
+  @@index([competitionId])
+}
+
+model Team {
+  id        String   @id @default(cuid())
+  name      String
+  country   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  homeFixtures          Fixture[]               @relation("HomeTeam")
+  awayFixtures          Fixture[]               @relation("AwayTeam")
+  playerHistory         PlayerTeamHistory[]
+  matchStatistics       MatchStatistics[]
+  playerStatistics      PlayerStatistics[]
+  playerMatchStatistics PlayerMatchStatistics[]
+  availabilities        PlayerAvailability[]
+  injuries              PlayerInjury[]
+  suspensions           PlayerSuspension[]
+  lineups               Lineup[]
+  lineupScenarios       LineupScenario[]
+
+  @@index([name])
+}
+
+model Player {
+  id            String    @id @default(cuid())
+  name          String
+  birthDate     DateTime?
+  nationality   String?
+  position      String?
+  dominantFoot  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  teamHistory      PlayerTeamHistory[]
+  statistics       PlayerStatistics[]
+  matchStatistics  PlayerMatchStatistics[]
+  availabilities   PlayerAvailability[]
+  injuries         PlayerInjury[]
+  suspensions      PlayerSuspension[]
+  lineupPlayers    LineupPlayer[]
+
+  @@index([name])
+}
+
+model PlayerTeamHistory {
+  id          String    @id @default(cuid())
+  playerId    String
+  teamId      String
+  shirtNumber Int?
+  validFrom   DateTime
+  validUntil  DateTime?
+  createdAt   DateTime  @default(now())
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Restrict)
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Restrict)
+
+  @@index([playerId, validFrom])
+  @@index([teamId])
+}
+
+model Fixture {
+  id            String   @id @default(cuid())
+  competitionId String
+  seasonId      String
+  homeTeamId    String
+  awayTeamId    String
+  scheduledAt   DateTime
+  status        String   @default("SCHEDULED")
+  homeScore     Int?
+  awayScore     Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  competition Competition @relation(fields: [competitionId], references: [id], onDelete: Restrict)
+  season      Season      @relation(fields: [seasonId], references: [id], onDelete: Restrict)
+  homeTeam    Team        @relation("HomeTeam", fields: [homeTeamId], references: [id], onDelete: Restrict)
+  awayTeam    Team        @relation("AwayTeam", fields: [awayTeamId], references: [id], onDelete: Restrict)
+
+  matchStatistics       MatchStatistics[]
+  playerMatchStatistics PlayerMatchStatistics[]
+  lineups               Lineup[]
+  lineupScenarios LineupScenario[]
+  predictions     Prediction[]
+  oddsSnapshots   OddsSnapshot[]
+  analysisJobs    AnalysisJob[]
+
+  @@index([scheduledAt])
+  @@index([competitionId, seasonId])
+  @@index([homeTeamId])
+  @@index([awayTeamId])
+}
+
+model MatchStatistics {
+  id            String   @id @default(cuid())
+  fixtureId     String
+  teamId        String
+  providerId    String?
+  possession    Float?
+  shots         Int?
+  shotsOnTarget Int?
+  corners       Int?
+  fouls         Int?
+  yellowCards   Int?
+  redCards      Int?
+  xg            Float?
+  xga           Float?
+  passes        Int?
+  passAccuracy  Float?
+  observedAt    DateTime
+  createdAt     DateTime @default(now())
+
+  fixture  Fixture   @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+  team     Team      @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  provider Provider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+
+  @@index([fixtureId])
+  @@index([teamId])
+  @@index([fixtureId, teamId, providerId])
+}
+
+model PlayerStatistics {
+  id               String   @id @default(cuid())
+  playerId         String
+  teamId           String?
+  seasonId         String?
+  providerId       String?
+  matchesPlayed    Int      @default(0)
+  starts           Int      @default(0)
+  minutesPlayed    Int      @default(0)
+  goals            Int      @default(0)
+  assists          Int      @default(0)
+  shots            Int?
+  shotsOnTarget    Int?
+  xg               Float?
+  xa               Float?
+  yellowCards      Int?
+  redCards         Int?
+  observedAt       DateTime
+  createdAt        DateTime @default(now())
+
+  player   Player    @relation(fields: [playerId], references: [id], onDelete: Restrict)
+  team     Team?     @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  season   Season?   @relation(fields: [seasonId], references: [id], onDelete: SetNull)
+  provider Provider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+
+  @@index([playerId, seasonId])
+  @@index([teamId])
+}
+
+model PlayerMatchStatistics {
+  id              String   @id @default(cuid())
+  fixtureId       String
+  playerId        String
+  teamId          String
+  providerId      String?
+  minutesPlayed   Int?
+  goals           Int?
+  assists         Int?
+  shots           Int?
+  shotsOnTarget   Int?
+  xg              Float?
+  xa              Float?
+  passes          Int?
+  progressivePasses Int?
+  keyPasses       Int?
+  tackles         Int?
+  interceptions   Int?
+  duelsWon        Int?
+  saves           Int?
+  goalsConceded   Int?
+  yellowCards     Int?
+  redCards        Int?
+  observedAt      DateTime
+  createdAt       DateTime @default(now())
+
+  fixture  Fixture   @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+  player   Player    @relation(fields: [playerId], references: [id], onDelete: Restrict)
+  team     Team      @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  provider Provider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+
+  @@index([fixtureId])
+  @@index([playerId])
+  @@index([teamId])
+}
+
+model Provider {
+  id                    String    @id @default(cuid())
+  name                  String    @unique
+  kind                  String?
+  homepageUrl           String?
+  license               String?
+  termsUrl              String?
+  commercialUseAllowed  Boolean?
+  mlTrainingAllowed     Boolean?
+  redistributionAllowed Boolean?
+  decision              String    @default("NEEDS_REVIEW")
+  reviewedAt            DateTime?
+  isActive              Boolean   @default(true)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  mappings              ProviderMapping[]
+  rawRecords            RawDataRecord[]
+  matchStatistics       MatchStatistics[]
+  playerStatistics      PlayerStatistics[]
+  playerMatchStatistics PlayerMatchStatistics[]
+  oddsSnapshots         OddsSnapshot[]
+}
+
+model ProviderMapping {
+  id         String   @id @default(cuid())
+  providerId String
+  entityType String
+  internalId String
+  externalId String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  provider Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, entityType, externalId])
+  @@index([internalId])
+}
+
+model RawDataRecord {
+  id            String    @id @default(cuid())
+  providerId    String
+  externalId    String?
+  entityType    String?
+  sourceUrl     String?
+  contentHash   String?
+  format        String?
+  storageRef    String?
+  publishedAt   DateTime?
+  observedAt    DateTime?
+  ingestedAt    DateTime  @default(now())
+  license       String?
+
+  provider Provider @relation(fields: [providerId], references: [id], onDelete: Restrict)
+
+  @@index([providerId, entityType, externalId])
+  @@index([contentHash])
+}
+
+model PlayerAvailability {
+  id                String    @id @default(cuid())
+  playerId          String
+  teamId            String
+  status            String
+  reasonType        String?
+  validFrom         DateTime
+  validUntil        DateTime?
+  estimatedReturnAt DateTime?
+  confidence        Float?
+  confirmationLevel String
+  sourceUrl         String?
+  publishedAt       DateTime?
+  observedAt        DateTime
+  createdAt         DateTime  @default(now())
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Restrict)
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Restrict)
+
+  @@index([playerId, observedAt])
+  @@index([teamId, status])
+  @@index([observedAt])
+}
+
+model PlayerInjury {
+  id                String    @id @default(cuid())
+  playerId          String
+  teamId            String?
+  injuryType        String?
+  bodyArea          String?
+  status            String?
+  occurredAt        DateTime?
+  expectedReturnAt  DateTime?
+  actualReturnAt    DateTime?
+  sourceUrl         String?
+  publishedAt       DateTime?
+  observedAt        DateTime
+  createdAt         DateTime  @default(now())
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Restrict)
+  team   Team?  @relation(fields: [teamId], references: [id], onDelete: SetNull)
+
+  @@index([playerId, observedAt])
+  @@index([teamId])
+}
+
+model PlayerSuspension {
+  id               String    @id @default(cuid())
+  playerId         String
+  teamId           String?
+  competitionId    String?
+  reason           String?
+  matchesSuspended Int?
+  validFrom        DateTime?
+  validUntil       DateTime?
+  sourceUrl        String?
+  publishedAt      DateTime?
+  observedAt       DateTime
+  createdAt        DateTime  @default(now())
+
+  player      Player       @relation(fields: [playerId], references: [id], onDelete: Restrict)
+  team        Team?        @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  competition Competition? @relation(fields: [competitionId], references: [id], onDelete: SetNull)
+
+  @@index([playerId, observedAt])
+  @@index([teamId])
+}
+
+model Formation {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+
+  lineups Lineup[]
+}
+
+model Lineup {
+  id          String    @id @default(cuid())
+  fixtureId   String
+  teamId      String
+  formationId String?
+  type        String
+  sourceUrl   String?
+  confidence  Float?
+  publishedAt DateTime?
+  observedAt  DateTime
+  createdAt   DateTime  @default(now())
+
+  fixture   Fixture    @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+  team      Team       @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  formation Formation? @relation(fields: [formationId], references: [id], onDelete: SetNull)
+  players   LineupPlayer[]
+
+  @@index([fixtureId, teamId])
+}
+
+model LineupPlayer {
+  id            String   @id @default(cuid())
+  lineupId      String
+  playerId      String
+  isStarter     Boolean  @default(false)
+  position      String?
+  shirtNumber   Int?
+  minutesPlayed Int?
+  isCaptain     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  lineup Lineup @relation(fields: [lineupId], references: [id], onDelete: Cascade)
+  player Player @relation(fields: [playerId], references: [id], onDelete: Restrict)
+
+  @@unique([lineupId, playerId])
+  @@index([playerId])
+}
+
+model LineupScenario {
+  id          String   @id @default(cuid())
+  fixtureId   String
+  teamId      String
+  name        String
+  description String?
+  assumptions Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  fixture Fixture @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+  team    Team    @relation(fields: [teamId], references: [id], onDelete: Restrict)
+
+  @@index([fixtureId])
+}
+
+model Market {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+
+  selections MarketSelection[]
+}
+
+model MarketSelection {
+  id        String   @id @default(cuid())
+  marketId  String
+  key       String
+  name      String
+  createdAt DateTime @default(now())
+
+  market        Market         @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  oddsSnapshots OddsSnapshot[]
+
+  @@unique([marketId, key])
+}
+
+model OddsSnapshot {
+  id          String    @id @default(cuid())
+  providerId  String
+  fixtureId   String
+  selectionId String
+  odds        Decimal
+  observedAt  DateTime
+  publishedAt DateTime?
+  isAvailable Boolean   @default(true)
+  sourceUrl   String?
+  createdAt   DateTime  @default(now())
+
+  provider  Provider        @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  fixture   Fixture         @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+  selection MarketSelection @relation(fields: [selectionId], references: [id], onDelete: Restrict)
+
+  @@index([fixtureId, selectionId, observedAt])
+  @@index([providerId])
+}
+
+model ModelVersion {
+  id          String    @id @default(cuid())
+  name        String
+  version     String
+  description String?
+  algorithm   String?
+  parameters  Json?
+  trainedAt   DateTime?
+  datasetRef  String?
+  createdAt   DateTime  @default(now())
+
+  predictions Prediction[]
+
+  @@unique([name, version])
+}
+
+model Prediction {
+  id                 String   @id @default(cuid())
+  fixtureId          String
+  modelVersionId     String
+  predictionCutoff   DateTime
+  generatedAt        DateTime @default(now())
+  probabilities      Json
+  featureSetVersion  String?
+  dataQuality        Json?
+  assumptions        Json?
+  createdAt          DateTime @default(now())
+
+  fixture      Fixture               @relation(fields: [fixtureId], references: [id], onDelete: Restrict)
+  modelVersion ModelVersion          @relation(fields: [modelVersionId], references: [id], onDelete: Restrict)
+  features     PredictionFeature[]
+  evaluations  PredictionEvaluation[]
+
+  @@index([fixtureId, predictionCutoff])
+  @@index([modelVersionId])
+}
+
+model PredictionFeature {
+  id           String   @id @default(cuid())
+  predictionId String
+  name         String
+  value        Float?
+  valueJson    Json?
+  unit         String?
+  source       String?
+  version      String?
+  createdAt    DateTime @default(now())
+
+  prediction Prediction @relation(fields: [predictionId], references: [id], onDelete: Cascade)
+
+  @@unique([predictionId, name])
+}
+
+model PredictionEvaluation {
+  id           String   @id @default(cuid())
+  predictionId String
+  market       String?
+  metric       String
+  value        Float
+  sampleSize   Int?
+  details      Json?
+  evaluatedAt  DateTime @default(now())
+
+  prediction Prediction @relation(fields: [predictionId], references: [id], onDelete: Cascade)
+
+  @@index([predictionId, metric])
+}
+
+model AnalysisJob {
+  id                String    @id
+  jobType           String
+  status            String    @default("PENDING")
+  contractVersion   String    @default("1.0")
+  fixtureId         String?
+  predictionCutoff  DateTime?
+  options           Json?
+  requestPayload    Json?
+  resultPayload     Json?
+  attemptCount      Int       @default(0)
+  maxAttempts       Int       @default(3)
+  errorCode         String?
+  errorMessage      String?
+  correlationId     String?
+  createdAt         DateTime  @default(now())
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  heartbeatAt       DateTime?
+  updatedAt         DateTime  @updatedAt
+
+  fixture Fixture? @relation(fields: [fixtureId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([fixtureId])
+}

@@ -1530,6 +1530,50 @@ MatchMind nace como un proyecto de ingeniería, ciencia de datos e inteligencia 
 
 Su valor no estará en acertar un resultado aislado, sino en construir un sistema capaz de recopilar información, comprender el contexto de un partido, evaluar múltiples escenarios y medir objetivamente la calidad de sus predicciones.
 
+---
+
+## 26. Inicio rápido del repositorio
+
+Estructura inicializada (Fase 0 — Foundation y base de Fase 1):
+
+- `apps/web`: Next.js (App Router, Tailwind CSS v4) con shell de dashboard y navegación de módulos.
+- `apps/api`: NestJS con prefijo `/api/v1`, Swagger en `/api/docs`, health check en `/api/v1/health`, Prisma + SQLite (migración inicial en `apps/api/prisma/migrations/`).
+- `apps/analytics`: paquete Python instalable con contratos Pydantic v1.0 y tests.
+- `packages/shared-types`: contratos TypeScript compartidos entre web y API.
+- `docs/decisions/adr/`: decisiones arquitectónicas iniciales.
+
+Requisitos locales: Node.js 22+, pnpm 10 y Python 3.12+.
+
+```bash
+pnpm install
+cp .env.example .env                      # PowerShell: Copy-Item .env.example .env
+pnpm --filter @matchmind/api exec prisma migrate deploy
+pnpm dev                                  # web http://localhost:3000 · api http://localhost:3001
+```
+
+Comandos de calidad:
+
+```bash
+pnpm build
+pnpm lint
+pnpm typecheck
+pnpm test
+```
+
+Analytics (entorno virtual propio en `apps/analytics/.venv`):
+
+```bash
+python -m venv apps/analytics/.venv
+apps/analytics/.venv/Scripts/python -m pip install -e "apps/analytics[dev]"
+apps/analytics/.venv/Scripts/python -m pytest apps/analytics
+apps/analytics/.venv/Scripts/python -m ruff check apps/analytics
+apps/analytics/.venv/Scripts/python -m mypy apps/analytics/src
+```
+
+Los agentes/skills instalados viven en `.agents/skills/` y se versionan con `skills-lock.json`.
+
+---
+
 **No queremos adivinar quién gana. Queremos entender el partido mejor que una simple tabla de resultados.**
 
 > See beyond the score.

@@ -1,0 +1,12 @@
+node_modules
+dist
+.next
+.turbo
+coverage
+pnpm-lock.yaml
+data
+.agents
+docs
+*.md
+apps/analytics
+apps/api/src/generated
