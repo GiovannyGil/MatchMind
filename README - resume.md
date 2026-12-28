@@ -1,6 +1,6 @@
 # MatchMind
 
-> **See beyond the score.**  
+> **Mira más allá de la puntuación.**  
 > Football Intelligence & Prediction Platform.
 
 MatchMind es una plataforma de inteligencia deportiva enfocada inicialmente en fútbol. Recopila, normaliza y analiza información de competiciones, equipos, jugadores, partidos, alineaciones, disponibilidad, estadísticas y mercados deportivos para producir análisis reproducibles y estimaciones probabilísticas.

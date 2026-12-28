@@ -70,7 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <LogoMark className="size-9 text-primary" />
           <div>
             <p className="text-sm font-semibold leading-tight text-text-primary">MatchMind</p>
-            <p className="text-xs text-text-secondary">See beyond the score</p>
+            <p className="text-xs text-text-secondary">Mira más allá de la puntuación</p>
           </div>
         </div>
         <div className="flex-1 overflow-y-auto px-3 py-2">
