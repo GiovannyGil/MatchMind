@@ -6,7 +6,7 @@ import { HealthResponseDto } from './health-response.dto.js';
 import { SystemService } from './system.service.js';
 
 @ApiTags('system')
-@Controller('health')
+@Controller(['health', 'system/health'])
 export class SystemController {
   constructor(private readonly systemService: SystemService) {}
 

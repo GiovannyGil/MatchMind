@@ -1,15 +1,10 @@
 ﻿import type { Metadata } from 'next';
-import { ModulePlaceholder } from '@/components/layout/module-placeholder';
-import { navItems } from '@/lib/navigation';
-
-const item = navItems.find((entry) => entry.href === '/explorador');
+import { ExplorerView } from '@/components/explorer/explorer-view';
 
 export const metadata: Metadata = {
-  title: item?.label ?? 'Módulo',
+  title: 'Explorador de fútbol',
 };
 
 export default function Page() {
-  return (
-    <ModulePlaceholder title={item?.label ?? 'Módulo'} description={item?.description ?? ''} />
-  );
+  return <ExplorerView />;
 }

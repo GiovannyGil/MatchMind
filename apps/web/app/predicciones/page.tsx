@@ -1,15 +1,16 @@
 ﻿import type { Metadata } from 'next';
-import { ModulePlaceholder } from '@/components/layout/module-placeholder';
-import { navItems } from '@/lib/navigation';
-
-const item = navItems.find((entry) => entry.href === '/predicciones');
+import { Suspense } from 'react';
+import { PredictionsView } from '@/components/predictions/predictions-view';
+import { LoadingBlock } from '@/components/ui/states';
 
 export const metadata: Metadata = {
-  title: item?.label ?? 'Módulo',
+  title: 'Predicciones',
 };
 
 export default function Page() {
   return (
-    <ModulePlaceholder title={item?.label ?? 'Módulo'} description={item?.description ?? ''} />
+    <Suspense fallback={<LoadingBlock label="Cargando Predicciones…" />}>
+      <PredictionsView />
+    </Suspense>
   );
 }

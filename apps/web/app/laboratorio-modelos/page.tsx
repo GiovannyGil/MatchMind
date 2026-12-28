@@ -1,15 +1,10 @@
 ﻿import type { Metadata } from 'next';
-import { ModulePlaceholder } from '@/components/layout/module-placeholder';
-import { navItems } from '@/lib/navigation';
-
-const item = navItems.find((entry) => entry.href === '/laboratorio-modelos');
+import { ModelLabView } from '@/components/model-lab/model-lab-view';
 
 export const metadata: Metadata = {
-  title: item?.label ?? 'Módulo',
+  title: 'Laboratorio de modelos',
 };
 
 export default function Page() {
-  return (
-    <ModulePlaceholder title={item?.label ?? 'Módulo'} description={item?.description ?? ''} />
-  );
+  return <ModelLabView />;
 }

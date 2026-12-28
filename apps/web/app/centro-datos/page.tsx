@@ -1,15 +1,16 @@
 ﻿import type { Metadata } from 'next';
-import { ModulePlaceholder } from '@/components/layout/module-placeholder';
-import { navItems } from '@/lib/navigation';
-
-const item = navItems.find((entry) => entry.href === '/centro-datos');
+import { Suspense } from 'react';
+import { DataCenterView } from '@/components/data-center/data-center-view';
+import { LoadingBlock } from '@/components/ui/states';
 
 export const metadata: Metadata = {
-  title: item?.label ?? 'Módulo',
+  title: 'Centro de datos',
 };
 
 export default function Page() {
   return (
-    <ModulePlaceholder title={item?.label ?? 'Módulo'} description={item?.description ?? ''} />
+    <Suspense fallback={<LoadingBlock label="Cargando Centro de datos…" />}>
+      <DataCenterView />
+    </Suspense>
   );
 }

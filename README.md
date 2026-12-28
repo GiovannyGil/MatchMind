@@ -1577,3 +1577,638 @@ Los agentes/skills instalados viven en `.agents/skills/` y se versionan con `ski
 **No queremos adivinar quién gana. Queremos entender el partido mejor que una simple tabla de resultados.**
 
 > Mira más allá de la puntuación.
+
+---
+
+# 27. Especificación de implementación: completar el MVP funcional
+
+> Esta sección convierte la arquitectura anterior en tareas concretas para el agente de programación. Debe leerse junto con las decisiones ya establecidas. No se debe reconstruir lo que ya funciona ni crear módulos duplicados.
+
+## 27.1. Instrucción principal para el agente de programación
+
+Antes de modificar código:
+
+1. Inspeccionar el repositorio completo y leer `README.md`, `.env.example`, `package.json`, `pnpm-workspace.yaml`, `turbo.json`, las migraciones Prisma, los módulos NestJS, la aplicación web y el paquete Python.
+2. Ejecutar los comandos existentes de instalación, compilación, lint, typecheck y tests. Registrar qué pasa y qué falla antes de cambiar nada.
+3. Comparar el estado real del repositorio con las fases y criterios de este documento.
+4. Identificar funcionalidades existentes, incompletas y ausentes. No asumir que un directorio vacío equivale a una funcionalidad implementada.
+5. Implementar sobre la estructura existente, reutilizando contratos, componentes y servicios. No reemplazar código funcional por una implementación paralela.
+6. Trabajar por entregas pequeñas, verificables y ejecutables. Al finalizar cada entrega, ejecutar las pruebas pertinentes y actualizar la documentación.
+
+**Objetivo de esta etapa:** poder abrir MatchMind en el navegador, comprobar la conexión con la base de datos y Ollama, importar datos futbolísticos reales desde al menos una fuente abierta, almacenarlos, consultarlos, ejecutar un análisis estadístico reproducible y visualizar sus resultados.
+
+No marcar una tarea como terminada solo porque se hayan creado archivos, interfaces o datos simulados. Debe existir un flujo funcional comprobable.
+
+## 27.2. Configuración local y variables de entorno
+
+Ollama ya está instalado y ejecutándose en el equipo de desarrollo. Su API local utiliza el puerto `11434`.
+
+El número `25000` observado anteriormente corresponde al PID (identificador del proceso) de `ollama.exe` en aquella sesión de Windows. Los PID pueden cambiar al reiniciar el proceso o el equipo. No es un puerto, no debe aparecer en `.env` y no debe utilizarse para construir URLs.
+
+Agregar o verificar estas variables en `.env.example`:
+
+```env
+# Aplicación
+NODE_ENV=development
+API_PORT=3001
+WEB_URL=http://localhost:3000
+
+# Base de datos MVP
+DATABASE_URL="file:./dev.db"
+
+# Ollama local
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen3.5:4b
+OLLAMA_REQUEST_TIMEOUT_MS=120000
+OLLAMA_KEEP_ALIVE=5m
+
+# Ingestión: activar únicamente proveedores configurados
+INGESTION_USER_AGENT=MatchMind/0.1 (local development)
+```
+
+Reglas:
+
+- `.env.example` contiene nombres y valores de ejemplo no sensibles. `.env` debe estar ignorado por Git.
+- No codificar URLs, modelos, tokens ni rutas locales directamente en los servicios.
+- Validar las variables al iniciar la API y mostrar errores de configuración comprensibles.
+- No añadir claves ficticias ni exigir una API de pago para iniciar el MVP.
+- Si una fuente necesita credenciales, debe poder deshabilitarse sin impedir el arranque del resto de la plataforma.
+- Mantener SQLite y Prisma como persistencia inicial, salvo que una limitación real y documentada obligue a cambiarlo.
+
+## 27.3. Integración real con Ollama
+
+Implementar un módulo de AI Analyst en NestJS que encapsule la comunicación con Ollama. La web no debe llamar directamente a Ollama; debe hacerlo a través de NestJS.
+
+### Comprobaciones y endpoints
+
+- Comprobar disponibilidad consultando `GET {OLLAMA_BASE_URL}/api/tags`.
+- Consultar los modelos instalados y verificar si existe `OLLAMA_MODEL`.
+- Si el modelo no está instalado, mostrar una instrucción clara para descargarlo manualmente; no iniciar descargas grandes de forma automática.
+- Implementar generación mediante `POST {OLLAMA_BASE_URL}/api/chat` con `stream: false` inicialmente.
+- Utilizar el nombre de modelo configurado, actualmente `qwen3.5:4b`.
+- Configurar timeout, manejo de errores, cancelación cuando sea posible y logs sin volcar información sensible.
+- No fijar un PID ni un puerto distinto de `11434`.
+
+### Contrato funcional
+
+Crear un servicio desacoplado, por ejemplo `OllamaService`, con operaciones equivalentes a:
+
+- `checkHealth()`: disponibilidad de la API.
+- `listModels()`: modelos detectados.
+- `checkConfiguredModel()`: disponibilidad del modelo configurado.
+- `chat(messages, options?)`: conversación con el modelo local.
+- `explainMatchAnalysis(analysisContext)`: explicación de un análisis previamente calculado.
+
+Crear endpoints versionados, siguiendo las convenciones existentes:
+
+- `GET /api/v1/system/ai/status`: estado de Ollama, modelo configurado y disponibilidad. No exponer secretos.
+- `GET /api/v1/ai/models`: modelos detectados, si procede.
+- `POST /api/v1/ai/chat`: conversación general acotada al dominio de MatchMind.
+- `POST /api/v1/ai/analyses/:analysisId/explanation`: explicación de un análisis guardado.
+
+Ajustar rutas si ya existe una convención equivalente; no duplicar endpoints.
+
+### Reglas de seguridad estadística
+
+El LLM solo interpreta y explica resultados recibidos. No calcula ni modifica probabilidades, xG, cuotas, EV, resultados de simulaciones ni métricas de evaluación.
+
+El contexto enviado al LLM debe ser un objeto estructurado con identificadores, fecha de corte, datos disponibles, fuentes, indicadores de calidad, versión del modelo estadístico y resultados ya calculados.
+
+Incluir instrucciones explícitas para que el modelo:
+
+- No invente lesiones, sanciones, alineaciones, estadísticas ni cuotas.
+- No convierta xG en una probabilidad sin una distribución calculada por el motor.
+- No afirme que un mercado tiene valor sin disponer de una cuota válida y de una probabilidad estimada compatible.
+- Distinga hechos, estimaciones, hipótesis y datos desconocidos.
+- Declare cuando la información sea insuficiente.
+- No modifique los valores numéricos del análisis recibido.
+
+Implementar validación posterior de la respuesta. Comparar los valores numéricos mencionados con el contexto recibido cuando sea viable. La validación determinista de probabilidades y mercados debe existir en código independiente del LLM y seguir funcionando cuando Ollama esté apagado.
+
+Si Ollama no está disponible, el resto de MatchMind debe seguir funcionando. Mostrar estado `offline` o `unavailable`, no bloquear el dashboard ni el motor estadístico.
+
+## 27.4. Data ingestion: collectors, scraping e importación
+
+Implementar un pipeline real de adquisición de datos en Python. No crear un scraper genérico que intente extraer cualquier sitio web. Cada fuente debe tener un adaptador propio, pruebas y documentación de cobertura y licencia.
+
+### Primera fuente y alcance inicial
+
+Priorizar una primera integración reproducible con datos abiertos:
+
+1. **OpenFootball:** importar calendarios, competiciones, temporadas y resultados disponibles desde sus archivos públicos.
+2. **StatsBomb Open Data:** incorporar después los conjuntos disponibles de competiciones, partidos, alineaciones y eventos, respetando atribución y licencia.
+3. Dejar `football-data.org` como proveedor opcional, activable solo si el usuario configura una credencial y acepta los límites de su plan.
+
+No afirmar que una fuente proporciona lesiones, sanciones, alineaciones probables, cuotas o estadísticas avanzadas si esos campos no están presentes en los datos reales. Para el primer MVP es preferible una cobertura pequeña y comprobada a una cobertura amplia inventada.
+
+### Estructura sugerida
+
+Adaptar esta estructura a los módulos que ya existan:
+
+```text
+apps/analytics/src/matchmind/ingestion/
+├── providers/
+│   ├── base.py
+│   ├── openfootball/
+│   │   ├── client.py
+│   │   ├── parser.py
+│   │   └── provider.py
+│   └── statsbomb/
+│       ├── client.py
+│       ├── parser.py
+│       └── provider.py
+├── collectors/
+├── contracts/
+├── normalizers/
+├── validators/
+├── pipelines/
+├── storage/
+└── scheduler/
+```
+
+Cada adaptador debe implementar una interfaz común para descubrir/obtener datos, convertirlos a contratos internos y devolver metadatos de origen. El pipeline no debe depender de detalles específicos de un proveedor.
+
+### Flujo obligatorio
+
+```text
+Fuente pública
+  -> Collector / cliente del proveedor
+  -> Respuesta original o referencia al archivo
+  -> Parser
+  -> Contrato interno Pydantic
+  -> Normalización de nombres, fechas e identificadores
+  -> Validación de integridad
+  -> Entrega a NestJS
+  -> Persistencia mediante Prisma
+  -> Registro de ejecución y errores
+```
+
+Para el MVP, NestJS conserva la propiedad de las escrituras en la base de datos. Python no debe escribir directamente en SQLite ni mantener una segunda conexión ORM que compita con Prisma. La entrega a NestJS se realizará mediante endpoints internos autenticados localmente o un mecanismo de intercambio documentado. Elegir el mecanismo más sencillo compatible con el código actual y probarlo de extremo a extremo.
+
+### Comportamiento del pipeline
+
+- Importación manual desde el Data Center y ejecución mediante comando CLI.
+- Parámetros para proveedor, competición/temporada cuando aplique y modo de actualización.
+- Reintentos limitados para errores transitorios, timeout y respeto de rate limits.
+- Idempotencia: ejecutar dos veces la misma importación no debe duplicar partidos, equipos ni competiciones.
+- Upsert basado en identificador externo y proveedor, con reglas explícitas para resolver entidades internas.
+- Registrar inicio, final, duración, estado, cantidad leída, insertada, actualizada, omitida y fallida.
+- Conservar referencia al recurso original, hash o metadatos de captura y fecha de adquisición cuando la licencia permita almacenar el contenido.
+- No eludir login, CAPTCHA, paywalls, bloqueos ni controles técnicos. Respetar robots.txt cuando corresponda, términos de uso, licencias y límites de solicitudes.
+- No ejecutar scraping indiscriminado ni lanzar muchas peticiones concurrentes contra sitios públicos.
+
+### Comandos de operación
+
+Crear comandos documentados equivalentes a:
+
+```powershell
+# Mostrar proveedores y estado de configuración
+python -m matchmind.cli providers
+
+# Validar configuración y conectividad de un proveedor
+python -m matchmind.cli ingest --provider openfootball --dry-run
+
+# Ejecutar importación real
+python -m matchmind.cli ingest --provider openfootball
+
+# Ejecutar validaciones sobre datos ya importados
+python -m matchmind.cli validate-data
+```
+
+Los nombres finales pueden adaptarse al CLI existente. `--dry-run` debe analizar y validar sin persistir cambios.
+
+## 27.5. Recepción, contratos y persistencia de datos
+
+Completar los módulos NestJS de proveedores, ingestión y entidades deportivas. Definir DTOs y esquemas compartidos con validación estricta.
+
+### Entidades mínimas del MVP
+
+- `Provider`: fuente de datos y configuración no secreta.
+- `Competition`: competición.
+- `Season`: temporada asociada a una competición.
+- `Team`: equipo.
+- `Fixture`: partido, fecha, estado, local, visitante y resultado cuando exista.
+- `ProviderMapping`: relación entre identificador externo y entidad interna.
+- `IngestionRun`: ejecución de importación y sus contadores.
+- `IngestionError`: errores asociados a una ejecución.
+- `RawDataRecord`: referencia, hash y metadatos del origen cuando sea permitido.
+- `MatchStatistics`: estadísticas por partido, proveedor y definición.
+- `AnalysisJob`: trabajo de análisis y su estado.
+- `Prediction`: resultados estadísticos persistidos y versión del modelo.
+
+No es obligatorio implementar todas las entidades avanzadas de jugadores, lesiones, alineaciones y cuotas en esta entrega si no existe una fuente que las alimente. Preparar el esquema sin inventar registros.
+
+### Reglas de integridad
+
+- Identificadores internos estables y claves únicas para mappings externos.
+- Relaciones y restricciones referenciales en Prisma.
+- Fechas almacenadas en UTC y convertidas a hora local solo en presentación.
+- Diferenciar `null` (desconocido/no informado) de cero (valor medido igual a cero).
+- No sobrescribir un dato confirmado con uno de menor calidad sin una regla documentada.
+- Conservar proveedor y fecha de observación en estadísticas susceptibles de variar.
+- Evitar duplicados por partido, equipo, temporada y proveedor.
+- Crear migraciones versionadas y pruebas de repositorio.
+
+### Endpoints mínimos de Data Center
+
+Ajustar a los controladores existentes:
+
+- `GET /api/v1/providers`: proveedores disponibles y habilitados.
+- `GET /api/v1/ingestion/runs`: historial de importaciones.
+- `GET /api/v1/ingestion/runs/:id`: detalle de ejecución.
+- `POST /api/v1/ingestion/runs`: solicitar importación validada.
+- `GET /api/v1/competitions` y `GET /api/v1/seasons`.
+- `GET /api/v1/teams` y `GET /api/v1/teams/:id`.
+- `GET /api/v1/fixtures` y `GET /api/v1/fixtures/:id`.
+- `GET /api/v1/system/health`: estado de API y base de datos.
+
+La solicitud de importación debe devolver un identificador de ejecución y permitir consultar su progreso. No mantener una petición HTTP abierta durante una importación extensa.
+
+## 27.6. Motor analítico y machine learning
+
+Completar Python como motor independiente y reproducible. Separar cálculos deterministas, entrenamiento, inferencia y evaluación.
+
+### Orden de implementación
+
+**Etapa A — Baseline estadístico obligatorio**
+
+1. Validar los datos de entrada y su fecha de corte.
+2. Calcular forma reciente con ventanas configurables y ponderación temporal documentada.
+3. Separar rendimiento local y visitante.
+4. Calcular tasas de goles a favor y en contra con correcciones para muestras pequeñas y promedio de la competición cuando haya datos suficientes.
+5. Implementar Poisson para distribuciones de goles local y visitante.
+6. Construir matriz de marcadores y derivar 1X2, over/under y BTTS a partir de esa misma matriz.
+7. Añadir simulación Monte Carlo usando parámetros ya estimados, con semilla configurable para reproducibilidad.
+8. Implementar validadores independientes para rangos, suma de probabilidades, mercados complementarios y coherencia entre matriz y mercados.
+
+**Etapa B — Evaluación**
+
+- Backtesting cronológico / walk-forward.
+- Brier Score y Log Loss para probabilidades.
+- Curvas y métricas de calibración.
+- Resultados segmentados por competición, mercado y periodo.
+- Comparación contra un baseline sencillo.
+- Guardar versión, parámetros, datos de entrada y fecha de corte.
+
+**Etapa C — Machine learning**
+
+- Construir dataset de entrenamiento con una fila por observación/partido y features calculadas solo con información disponible antes del encuentro.
+- Evitar data leakage, especialmente estadísticas finales del mismo partido, alineaciones publicadas después de la fecha de corte y datos futuros.
+- Establecer baseline antes de XGBoost: regresión logística o modelo de conteo según el objetivo.
+- Entrenar XGBoost solo cuando exista volumen y calidad de datos suficientes.
+- Comparar contra el baseline mediante validación temporal; no asumir que un modelo más complejo es mejor.
+- Guardar artefactos, configuración, features, fecha de entrenamiento y métricas.
+- No entrenar con datasets diminutos ni presentar resultados como fiables por el simple hecho de que el modelo haya terminado de entrenar.
+
+### Contratos de entrada y salida
+
+Cada ejecución debe tener un contrato validado con:
+
+- `fixture_id` y fecha del partido.
+- `cutoff_at`: instante límite de información disponible.
+- Equipos y competición.
+- Features con procedencia o referencia a los datos de origen.
+- Datos faltantes y advertencias.
+- Configuración y versión del modelo.
+
+La salida debe incluir:
+
+- Goles esperados de cada equipo, identificados como parámetros/estimaciones del modelo y no como goles garantizados.
+- Distribución de marcadores.
+- Probabilidades 1X2.
+- Probabilidades de mercados derivados soportados.
+- Número de simulaciones y semilla cuando aplique.
+- Métricas de calidad disponibles.
+- Advertencias, cobertura y limitaciones.
+- Identificador y versión de la ejecución.
+
+### Validaciones deterministas obligatorias
+
+- Todas las probabilidades deben estar en el intervalo [0, 1].
+- 1X2 debe sumar 1, dentro de una tolerancia numérica definida.
+- Over y Under de una misma línea deben ser complementarios si la definición del mercado no incluye tratamiento especial de push; documentar el tratamiento de líneas enteras.
+- Los mercados derivados deben proceder de una distribución coherente, no de cálculos independientes incompatibles.
+- xG total por sí solo no determina una probabilidad de over/under: se necesita una distribución de goles y un modelo explícito.
+- Una cuota no demuestra que la probabilidad del modelo sea correcta ni que exista valor esperado positivo.
+- Si faltan datos críticos, devolver estado parcial/no disponible con razones, nunca probabilidades inventadas.
+
+## 27.7. Orquestación de trabajos
+
+Mantener la solución sencilla para el MVP, sin introducir Redis, Kafka, RabbitMQ ni BullMQ.
+
+Usar trabajos persistidos en SQLite a través de NestJS:
+
+- Estados: `pending`, `running`, `completed`, `failed`, `cancelled` si se implementa cancelación.
+- Guardar tipo, parámetros validados, timestamps, intentos, resultado o error resumido.
+- Un worker Python procesa trabajos mediante el mecanismo interno definido.
+- Evitar procesar dos veces el mismo trabajo de forma concurrente.
+- Implementar timeout y recuperación de trabajos que queden marcados como `running` después de un cierre inesperado.
+- El frontend consulta el estado mediante polling con intervalo razonable y deja de consultar al finalizar.
+
+Los trabajos de ingestión y análisis deben ser distintos y trazables.
+
+## 27.8. Frontend: convertir el dashboard en una aplicación operativa
+
+No basta con una maqueta visual. Cada pantalla debe consumir endpoints reales, mostrar estados de carga/error/vacío y permitir ejecutar las operaciones que anuncia.
+
+### Shell y navegación
+
+Mantener la identidad Dark Premium descrita en la sección 3:
+
+- Sidebar consistente, con navegación clara y estado activo.
+- Header con título/contexto de la sección, búsqueda si ya está implementada y estado de servicios.
+- Diseño responsive para escritorio y pantallas pequeñas.
+- Tipografía, espaciado, bordes y jerarquía consistentes.
+- Animaciones discretas, sin sacrificar rendimiento.
+- Skeletons, empty states y mensajes de error útiles.
+- Evitar números de muestra que puedan confundirse con información real. Los datos ficticios de diseño deben estar marcados como demo.
+
+### Pantallas prioritarias
+
+**1. Dashboard**
+
+- Total de partidos, equipos y competiciones importados.
+- Últimas importaciones y estado.
+- Próximos partidos disponibles en la base de datos.
+- Últimos análisis ejecutados.
+- Estado de API, SQLite y Ollama.
+- Modelo local detectado y nombre del modelo configurado.
+- Aviso visible cuando no existan datos o un servicio esté desconectado.
+
+**2. Data Center**
+
+- Lista de proveedores con estado, cobertura conocida y tipo de datos.
+- Acción para probar conexión/configuración.
+- Acción para ejecutar importación.
+- Selector de proveedor y parámetros disponibles.
+- Historial de ejecuciones, duración, contadores y errores.
+- Vista de detalle de una importación.
+- No mostrar como conectado un proveedor que no haya superado su comprobación.
+
+**3. Football Explorer**
+
+- Listado y búsqueda de competiciones, temporadas, equipos y partidos importados.
+- Filtros por competición, temporada, equipo y estado cuando los datos existan.
+- Paginación en backend para listas extensas.
+- Detalles alimentados por la base de datos.
+
+**4. Match Center**
+
+- Datos del partido y fuente.
+- Forma y estadísticas disponibles de ambos equipos.
+- Separación local/visitante.
+- Datos faltantes claramente identificados.
+- Botón para ejecutar análisis cuando el encuentro tenga datos mínimos.
+- Estado del trabajo y acceso al resultado.
+
+**5. Prediction Center**
+
+- Probabilidades 1X2 y mercados soportados.
+- Distribución de marcadores.
+- Goles esperados por equipo.
+- Simulaciones y métricas cuando existan.
+- Modelo, versión, fecha de corte y calidad/cobertura de datos.
+- Advertencias y explicación generada por Ollama, claramente separada del resultado matemático.
+
+**6. AI Analyst**
+
+- Estado de conexión con Ollama.
+- Modelo configurado y detectado.
+- Chat con estados de carga, error y respuesta.
+- Acción para explicar un análisis guardado.
+- Aviso si el modelo no está disponible, sin bloquear el resto de la app.
+
+**7. Model Lab**
+
+- Modelos estadísticos/ML implementados y su estado real.
+- Versiones y métricas de evaluación disponibles.
+- No mostrar controles de entrenamiento que todavía no funcionen.
+
+### Calidad de interfaz
+
+- Crear componentes reutilizables para tarjetas, tablas, filtros, badges de estado, gráficos y mensajes de calidad de datos.
+- Usar Recharts para visualizaciones con leyendas, tooltips y unidades claras.
+- No representar datos ausentes como cero.
+- Mostrar porcentajes con precisión consistente y explicar su significado.
+- Asegurar accesibilidad básica: contraste, foco, etiquetas y navegación por teclado.
+- Evitar una pantalla saturada: priorizar lectura rápida y permitir profundizar en detalles.
+
+## 27.9. Pruebas de aceptación end-to-end
+
+La implementación no se considerará lista hasta poder demostrar estos recorridos desde una instalación local limpia.
+
+### Prueba 1 — Arranque
+
+- Instalar dependencias con pnpm.
+- Preparar entorno Python.
+- Aplicar migraciones Prisma.
+- Iniciar web, API y worker/servicio analítico según los comandos documentados.
+- Confirmar que la web abre y que API y base de datos responden.
+
+### Prueba 2 — Ollama
+
+- Consultar el estado de Ollama desde la API y desde la interfaz.
+- Detectar `qwen3.5:4b`.
+- Enviar una pregunta de prueba y recibir respuesta.
+- Detener Ollama y comprobar que la interfaz muestra desconexión sin romper otros módulos.
+- Confirmar que el sistema no intenta utilizar el PID `25000` como puerto.
+
+### Prueba 3 — Ingestión
+
+- Ejecutar primero un `dry-run` con OpenFootball.
+- Mostrar el resumen de registros que se importarían.
+- Ejecutar importación real.
+- Verificar competiciones, temporadas, equipos y partidos en SQLite mediante la API.
+- Repetir la importación y confirmar que no hay duplicados.
+- Ver el resultado y errores en Data Center.
+
+### Prueba 4 — Análisis estadístico
+
+- Elegir un partido importado con datos suficientes.
+- Crear y procesar un trabajo de análisis.
+- Verificar que el resultado incluye distribución de marcadores y probabilidades derivadas.
+- Ejecutar validadores y pruebas de coherencia.
+- Repetir con la misma entrada y semilla para comprobar reproducibilidad.
+- Mostrar el resultado en Match Center y Prediction Center.
+
+### Prueba 5 — AI Analyst
+
+- Enviar a Ollama el resultado estructurado del análisis.
+- Mostrar una explicación vinculada al análisis y sus fuentes.
+- Confirmar que los números del resultado estadístico no cambian después de generar la explicación.
+- Apagar Ollama y comprobar que el análisis estadístico sigue disponible.
+
+### Prueba 6 — Calidad
+
+Ejecutar y documentar los comandos reales de build, lint, typecheck y tests de TypeScript, además de pytest, Ruff y MyPy para Python. Corregir errores introducidos por la implementación.
+
+## 27.10. Entregas y orden de trabajo
+
+El agente debe trabajar en este orden, sin intentar construir todo simultáneamente:
+
+1. **Auditoría del repositorio:** informe breve de qué existe, qué funciona y qué falta.
+2. **Configuración y health checks:** `.env.example`, validación de configuración, API, SQLite y estado de Ollama.
+3. **Ollama funcional:** servicio, endpoints, interfaz de estado y chat de prueba.
+4. **Ingestión OpenFootball:** adaptador, parser, contratos, normalización, validación y dry-run.
+5. **Persistencia:** DTOs, endpoints de recepción, Prisma, mappings e historial de importaciones.
+6. **Data Center UI:** ejecutar importaciones y consultar resultados reales.
+7. **Motor estadístico baseline:** Poisson, matriz de marcadores, mercados derivados y validadores.
+8. **Orquestación y persistencia de análisis:** trabajos, estados, resultados y versiones.
+9. **Match Center y Prediction Center:** interfaz conectada a datos y análisis reales.
+10. **Integración AI Analyst:** explicación de resultados calculados y validación de respuesta.
+11. **Evaluación y ML:** backtesting temporal y baseline de ML; XGBoost solo si hay datos suficientes.
+12. **Pruebas end-to-end y documentación:** dejar instrucciones de arranque, importación y prueba reproducibles.
+
+Al terminar cada entrega, informar:
+
+- Archivos creados/modificados.
+- Funcionalidad implementada.
+- Comandos ejecutados.
+- Pruebas aprobadas y fallidas.
+- Limitaciones conocidas.
+- Siguiente entrega propuesta.
+
+No afirmar que una integración funciona si solo se ha probado con mocks. Los mocks pueden utilizarse en pruebas unitarias, pero los criterios de aceptación requieren al menos una prueba real local.
+
+## 27.11. Fuera del alcance inmediato
+
+No desviar esta etapa hacia:
+
+- Aplicación móvil Expo; mantener el espacio reservado, sin desarrollarla ahora.
+- Migración a PostgreSQL.
+- Redis, Kafka, RabbitMQ, Celery o infraestructura distribuida.
+- APIs de pago obligatorias.
+- Scraping de sitios con acceso restringido o que prohíban la extracción.
+- Cuotas en vivo si no existe una fuente gratuita, accesible y compatible con sus condiciones.
+- Predicciones de lesiones o alineaciones sin datos verificables.
+- Entrenamiento de modelos complejos con datasets insuficientes.
+- Automatización de apuestas.
+
+La prioridad es completar un circuito pequeño, real y confiable: **importar datos → almacenarlos → validarlos → analizarlos → guardar resultados → explicarlos con Ollama → visualizarlos en la web**.
+
+---
+
+## 28. Estado de implementación y checklist
+
+El agente debe mantener esta lista actualizada con `[x]` únicamente cuando exista implementación y prueba verificable. No marcar tareas por tener solamente archivos o componentes visuales.
+
+### Infraestructura local
+- [x] Variables de entorno validadas (`validateEnv`, 5 pruebas unitarias; rechaza el puerto 25000).
+- [x] API y SQLite comprobados desde health check (`/api/v1/health`, `/api/v1/system/health`, `/api/v1/system/overview`; prueba e2e y ejecución real).
+- [x] Ollama detectado desde NestJS (`OllamaService.checkHealth`/`listModels`; endpoints `/system/ai/status` y `/ai/models`).
+- [x] `qwen3.5:4b` detectado y probado (chat real y explicación de análisis persistida en `AiExplanation`).
+- [x] Fallo de Ollama no bloquea la plataforma (probado deteniendo Ollama: health 200, análisis estadístico completado, chat/explicación 503 y UI en estado `Sin conexión`; Ollama reiniciado después).
+
+### Data Center
+- [x] Adaptador OpenFootball implementado (`apps/analytics/src/matchmind/ingestion/providers/openfootball/`).
+- [x] Parser y contratos Pydantic probados.
+- [x] Normalización y validación implementadas (Python + `parseIngestionPayload` en NestJS).
+- [x] Dry-run funcional (`en.1` `2025-26,2026-27`: 760 partidos leídos, 430 finalizados, 330 programados, 0 incidencias; también ejecutado desde la UI).
+- [x] Importación real funcional (`en.1` `2024-25,2025-26,2026-27`: 1140 partidos, 810 finalizados, 330 programados, 25 equipos, 1 competición, 3 temporadas).
+- [x] Recepción y persistencia vía NestJS/Prisma (límite JSON de 50 MB para importaciones masivas).
+- [x] Importación idempotente (segunda ejecución: 0 insertados, 1169 omitidos).
+- [x] Historial de ejecuciones y errores visible (Centro de datos, detalle por ejecución).
+
+### Analytics
+- [x] Features temporales sin data leakage (solo partidos finalizados con fecha estrictamente anterior al corte).
+- [x] Modelo Poisson implementado y probado.
+- [x] Matriz de marcadores implementada.
+- [x] Mercados derivados de la distribución (1X2, over/under 1.5/2.5/3.5 con push, BTTS).
+- [x] Validación matemática independiente (validador Python y `result-validator.ts`; pruebas de coherencia matriz↔mercados).
+- [x] Monte Carlo reproducible (semilla 42; dos análisis reales del mismo partido produjeron resultados idénticos).
+- [x] Backtesting walk-forward (`en.1`, 730 predicciones evaluadas; evaluación persistida con métricas, calibración y segmentos por temporada).
+- [ ] Baseline ML evaluado antes de XGBoost. **Pendiente:** se evaluó el baseline estadístico Poisson frente al baseline empírico de frecuencias base; falta el baseline ML (regresión logística / modelo de conteo). XGBoost no se incorpora hasta evaluar ese baseline.
+
+### Interfaz
+- [x] Dashboard conectado a datos reales.
+- [x] Estado de servicios visible (API, SQLite, Ollama, proveedores y cobertura).
+- [x] Data Center operativo (proveedores, comprobación, dry-run/importación, historial y detalle).
+- [x] Football Explorer conectado (competiciones, filtros, paginación, enlaces a partidos y predicciones).
+- [x] Match Center conectado (forma local/visitante, datos faltantes, ejecución de análisis y seguimiento del trabajo).
+- [x] Prediction Center conectado (1X2 con Recharts, xG, over/under, BTTS, marcadores, matriz, Monte Carlo, features, calidad y explicaciones).
+- [x] AI Analyst conectado a Ollama (estado, chat, explicación de análisis guardado y validación de cifras).
+- [x] Equipos (Team Intelligence) conectado (forma local/visitante, goles, puntos y últimos partidos).
+- [x] Laboratorio de modelos conectado (versiones de modelo y evaluaciones con calibración Recharts, métricas frente a baseline y segmentos).
+- [x] Estados vacíos, carga y error implementados.
+
+### Validación final
+- [x] Flujo completo probado de extremo a extremo con datos reales y navegador (importar → persistir → validar → analizar → guardar → explicar → visualizar; incluye modo offline de Ollama).
+- [x] Build, lint y typecheck aprobados (`pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`: 38 pruebas API; `pnpm --filter @matchmind/api test:e2e`: 2 pruebas).
+- [x] Pytest, Ruff y MyPy aprobados (30 pruebas, Ruff sin hallazgos, MyPy strict sin errores en 27 archivos).
+- [x] README actualizado con comandos reales.
+- [x] Limitaciones y cobertura de datos documentadas.
+
+## 28.1. Entrega actual: operación local verificada
+
+Fecha de verificación: 2026-12-28.
+
+### Comandos reales (Windows/PowerShell desde la raíz)
+
+```powershell
+# 1. Dependencias Node y entorno Python
+pnpm install
+Copy-Item .env.example .env
+pnpm --filter @matchmind/api exec prisma migrate deploy
+python -m venv apps/analytics/.venv
+apps/analytics/.venv/Scripts/python -m pip install -e "apps/analytics[dev]"
+
+# 2. Servicios (dos terminales)
+pnpm --filter @matchmind/api exec nest start   # API http://localhost:3001, Swagger /api/docs
+pnpm build
+pnpm --filter @matchmind/web start             # web http://localhost:3000 (desarrollo: pnpm --filter @matchmind/web dev)
+
+# 3. Ollama (opcional)
+ollama pull qwen3.5:4b                         # servicio local en http://127.0.0.1:11434
+```
+
+> La importación y el análisis se lanzan desde la interfaz (Centro de datos / Match Center) o desde la CLI. La API escribe en SQLite mediante Prisma; Python nunca escribe SQLite directamente. `INTERNAL_API_TOKEN` autentica las llamadas internas Python→NestJS (en producción debe cambiarse el valor por defecto).
+
+```powershell
+# Ingestión OpenFootball desde la CLI (equivalente a la UI)
+apps/analytics/.venv/Scripts/python -m matchmind.cli providers
+apps/analytics/.venv/Scripts/python -m matchmind.cli check --provider openfootball
+apps/analytics/.venv/Scripts/python -m matchmind.cli ingest --provider openfootball --competition en.1 --seasons 2025-26,2026-27 --dry-run
+apps/analytics/.venv/Scripts/python -m matchmind.cli ingest --provider openfootball --competition en.1 --seasons 2024-25,2025-26,2026-27
+apps/analytics/.venv/Scripts/python -m matchmind.cli validate-data
+
+# Backtest walk-forward y subida de la evaluación
+apps/analytics/.venv/Scripts/python -m matchmind.cli backtest --competition en.1 --min-train 80 --window 10 --upload
+
+# Calidad TypeScript
+pnpm build
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm --filter @matchmind/api test:e2e
+
+# Calidad Python
+cd apps/analytics
+.venv/Scripts/python -m pytest -q
+.venv/Scripts/ruff check src tests
+.venv/Scripts/mypy
+```
+
+### Decisiones de frontend
+
+- Next.js 16 (App Router) + Tailwind CSS v4; interfaz en español y sin mocks: todas las pantallas consumen datos reales de la API.
+- **TanStack Query** para fetching, caché, invalidación y polling de importaciones y análisis activos.
+- **Recharts** para el gráfico de barras 1X2, marcadores probables, curva de calibración y comparativas visuales.
+- Componentes compartidos para estados de carga, vacío y error; enlaces profundos por query string (`/centro-datos?run=`, `/partidos?fixture=`, `/predicciones?prediction=`, `/analista-ia?analysis=`, `/equipos?team=`).
+
+### Cobertura de datos y limitaciones conocidas
+
+- Fuente: OpenFootball `football.json` (licencia CC0-1.0). Importadas `en.1` temporadas 2024-25, 2025-26 y 2026-27 (esta última con calendario futuro parcial).
+- Solo se dispone de calendario y marcadores: no hay xG, tiros, posesión, alineaciones, lesiones, sanciones ni cuotas. El resultado del modelo lo declara en `missingFields` y limita la calidad de datos.
+- El único modelo es el baseline Poisson (`poisson-baseline-1`). No hay baseline ML ni XGBoost todavía; el backtest compara el modelo frente a un baseline empírico de frecuencias base.
+- La UI se verificó en Chromium de escritorio; no se probó en otros navegadores ni en móvil (fuera de alcance).
+- La importación descarga archivos JSON remotos de OpenFootball; sin red, dry-run/importación fallan de forma controlada mientras el resto de la plataforma sigue operativa.
+- Jugadores y Simulador de alineaciones permanecen como marcadores de posición fuera del alcance actual.
+- `qwen3.5:4b` corre en local con Ollama; la validación de explicaciones comprueba los porcentajes citados contra el resultado guardado, pero no sustituye la revisión humana.
+- El backtest se ejecuta bajo demanda con la CLI (no hay planificador periódico) y la evaluación se sube con `--upload`.
+
+### Próxima entrega propuesta
+
+1. Baseline ML (regresión logística 1X2 con features temporales) evaluado en walk-forward frente al baseline empírico antes de considerar XGBoost.
+2. Pruebas e2e automatizadas del flujo completo (ingestión → análisis → explicación) y pruebas de componentes web.
+3. Ampliación de competiciones/temporadas OpenFootball y páginas de detalle de competición y temporada.
+

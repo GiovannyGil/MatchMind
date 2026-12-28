@@ -110,6 +110,8 @@ model Fixture {
   status        String   @default("SCHEDULED")
   homeScore     Int?
   awayScore     Int?
+  round         String?
+  sourceUrl     String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -127,6 +129,7 @@ model Fixture {
   analysisJobs    AnalysisJob[]
 
   @@index([scheduledAt])
+  @@index([status, scheduledAt])
   @@index([competitionId, seasonId])
   @@index([homeTeamId])
   @@index([awayTeamId])
@@ -227,8 +230,10 @@ model PlayerMatchStatistics {
 
 model Provider {
   id                    String    @id @default(cuid())
+  key                   String    @unique
   name                  String    @unique
   kind                  String?
+  description           String?
   homepageUrl           String?
   license               String?
   termsUrl              String?
@@ -238,11 +243,15 @@ model Provider {
   decision              String    @default("NEEDS_REVIEW")
   reviewedAt            DateTime?
   isActive              Boolean   @default(true)
+  lastCheckedAt         DateTime?
+  lastCheckOk           Boolean?
+  lastCheckMessage      String?
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
   mappings              ProviderMapping[]
   rawRecords            RawDataRecord[]
+  ingestionRuns         IngestionRun[]
   matchStatistics       MatchStatistics[]
   playerStatistics      PlayerStatistics[]
   playerMatchStatistics PlayerMatchStatistics[]
@@ -478,6 +487,7 @@ model Prediction {
   id                 String   @id @default(cuid())
   fixtureId          String
   modelVersionId     String
+  analysisJobId      String?  @unique
   predictionCutoff   DateTime
   generatedAt        DateTime @default(now())
   probabilities      Json
@@ -490,6 +500,8 @@ model Prediction {
   modelVersion ModelVersion          @relation(fields: [modelVersionId], references: [id], onDelete: Restrict)
   features     PredictionFeature[]
   evaluations  PredictionEvaluation[]
+  analysisJob  AnalysisJob?          @relation(fields: [analysisJobId], references: [id], onDelete: SetNull)
+  explanations AiExplanation[]
 
   @@index([fixtureId, predictionCutoff])
   @@index([modelVersionId])
@@ -541,14 +553,107 @@ model AnalysisJob {
   errorCode         String?
   errorMessage      String?
   correlationId     String?
+  availableAt       DateTime?
   createdAt         DateTime  @default(now())
   startedAt         DateTime?
   finishedAt        DateTime?
   heartbeatAt       DateTime?
   updatedAt         DateTime  @updatedAt
 
-  fixture Fixture? @relation(fields: [fixtureId], references: [id], onDelete: SetNull)
+  fixture      Fixture?         @relation(fields: [fixtureId], references: [id], onDelete: SetNull)
+  prediction   Prediction?
+  explanations AiExplanation[]
 
   @@index([status, createdAt])
+  @@index([status, availableAt])
   @@index([fixtureId])
+}
+
+model AiExplanation {
+  id            String   @id @default(cuid())
+  analysisJobId String
+  predictionId  String?
+  model         String
+  promptVersion String
+  content       String
+  validation    Json?
+  durationMs    Int?
+  createdAt     DateTime @default(now())
+
+  analysisJob AnalysisJob @relation(fields: [analysisJobId], references: [id], onDelete: Cascade)
+  prediction  Prediction? @relation(fields: [predictionId], references: [id], onDelete: SetNull)
+
+  @@index([analysisJobId, createdAt])
+}
+
+model IngestionRun {
+  id                String    @id @default(cuid())
+  providerId        String?
+  providerKey       String
+  mode              String    @default("FULL")
+  status            String    @default("PENDING")
+  parameters        Json?
+  filesProcessed    Int       @default(0)
+  competitionsCount Int       @default(0)
+  seasonsCount      Int       @default(0)
+  teamsCount        Int       @default(0)
+  matchesRead       Int       @default(0)
+  matchesFinished   Int       @default(0)
+  matchesScheduled  Int       @default(0)
+  recordsInserted   Int       @default(0)
+  recordsUpdated    Int       @default(0)
+  recordsSkipped    Int       @default(0)
+  recordsFailed     Int       @default(0)
+  issuesCount       Int       @default(0)
+  summary           Json?
+  errorCode         String?
+  errorMessage      String?
+  durationMs        Int?
+  requestedAt       DateTime  @default(now())
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  provider Provider?        @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  errors   IngestionError[]
+
+  @@index([createdAt])
+  @@index([status])
+  @@index([providerKey])
+}
+
+model EvaluationRun {
+  id             String   @id @default(cuid())
+  name           String
+  competitionKey String?
+  modelName      String
+  modelVersion   String
+  modelType      String
+  parameters     Json?
+  metrics        Json
+  segments       Json?
+  sampleSize     Int      @default(0)
+  datasetRef     String?
+  periodFrom     DateTime?
+  periodTo       DateTime?
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([modelName, modelVersion])
+}
+
+model IngestionError {
+  id        String   @id @default(cuid())
+  runId     String
+  stage     String
+  code      String
+  message   String
+  details   Json?
+  sourceRef String?
+  createdAt DateTime @default(now())
+
+  run IngestionRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId])
 }

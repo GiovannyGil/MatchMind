@@ -1,15 +1,16 @@
 ﻿import type { Metadata } from 'next';
-import { ModulePlaceholder } from '@/components/layout/module-placeholder';
-import { navItems } from '@/lib/navigation';
-
-const item = navItems.find((entry) => entry.href === '/equipos');
+import { Suspense } from 'react';
+import { TeamsView } from '@/components/teams/teams-view';
+import { LoadingBlock } from '@/components/ui/states';
 
 export const metadata: Metadata = {
-  title: item?.label ?? 'Módulo',
+  title: 'Equipos',
 };
 
 export default function Page() {
   return (
-    <ModulePlaceholder title={item?.label ?? 'Módulo'} description={item?.description ?? ''} />
+    <Suspense fallback={<LoadingBlock label="Cargando Equipos…" />}>
+      <TeamsView />
+    </Suspense>
   );
 }
