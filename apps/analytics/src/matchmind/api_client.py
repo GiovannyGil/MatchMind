@@ -56,7 +56,7 @@ class ApiClient:
         *,
         base_url: str | None = None,
         internal_token: str | None = None,
-        timeout_seconds: float = 180.0,
+        timeout_seconds: float = 600.0,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         resolved_url = base_url or os.environ.get("MATCHMIND_API_URL") or _dotenv_value("API_URL")

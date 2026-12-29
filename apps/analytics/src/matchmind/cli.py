@@ -11,7 +11,6 @@ from typing import Any
 from matchmind.api_client import ApiClient, ApiClientError
 from matchmind.ingestion.contracts import IngestionPayload, IngestionSummary
 from matchmind.ingestion.providers import ProviderError, get_provider, list_providers
-from matchmind.ingestion.providers.openfootball.provider import SEASONS
 
 
 def _print_json(data: Any) -> None:
@@ -100,7 +99,7 @@ def _command_ingest(args: argparse.Namespace) -> int:
         else:
             competitions = _split_csv(args.competition)
 
-        seasons = list(SEASONS) if args.all_seasons else (_split_csv(args.seasons) or list(SEASONS))
+        seasons = None if args.all_seasons else _split_csv(args.seasons)
         payload = provider.build_payload(
             competitions=competitions,
             seasons=seasons,
@@ -281,7 +280,7 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--provider", default="openfootball")
     check.set_defaults(func=_command_check)
 
-    ingest = sub.add_parser("ingest", help="Ejecutar ingestión OpenFootball")
+    ingest = sub.add_parser("ingest", help="Ejecutar ingestión de un proveedor")
     ingest.add_argument("--provider", default="openfootball")
     ingest.add_argument("--competition", help="Clave de competición, p. ej. en.1 o en.1,es.1")
     ingest.add_argument(

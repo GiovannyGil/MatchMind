@@ -27,14 +27,17 @@ def save_raw_snapshot(
     season: str,
     competition: str,
     resource: FetchedResource,
+    *,
+    extension: str = "json",
 ) -> str | None:
     """Guarda el archivo original bajo data/raw cuando la licencia lo permite.
 
     Devuelve una referencia relativa a la raíz del proyecto (sin rutas absolutas)
     para conservarla en RawDataRecord.storageRef.
     """
-    relative = Path("data") / "raw" / provider_key / season / f"{competition}.json"
-    target = data_dir() / "raw" / provider_key / season / f"{competition}.json"
+    safe_extension = extension.lstrip(".") or "json"
+    relative = Path("data") / "raw" / provider_key / season / f"{competition}.{safe_extension}"
+    target = data_dir() / "raw" / provider_key / season / f"{competition}.{safe_extension}"
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(resource.content)

@@ -4,7 +4,9 @@ import { parseIngestionPayload } from './ingestion-payload.validator.js';
 function buildValidPayload() {
   return {
     providerKey: 'openfootball',
-    competitions: [{ externalId: 'en.1', name: 'Premier League', country: 'England' }],
+    competitions: [
+      { externalId: 'en.1', name: 'Premier League', country: 'Inglaterra', type: 'LEAGUE' },
+    ],
     seasons: [
       {
         externalId: 'en.1:2025-26',
@@ -106,5 +108,11 @@ describe('parseIngestionPayload', () => {
 
   it('rejects non-object payloads', () => {
     expect(() => parseIngestionPayload([])).toThrow(BadRequestException);
+  });
+
+  it('rejects unknown competition types', () => {
+    const payload = buildValidPayload();
+    payload.competitions[0]!.type = 'FRIENDLY';
+    expectRejected(payload, 'debe ser LEAGUE, CUP o INTERNATIONAL');
   });
 });

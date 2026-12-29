@@ -1,7 +1,10 @@
+export type CompetitionType = 'LEAGUE' | 'CUP' | 'INTERNATIONAL' | string;
+
 export interface CompetitionRef {
   id: string;
   name: string;
   country: string | null;
+  type: CompetitionType | null;
 }
 
 export interface SeasonRef {

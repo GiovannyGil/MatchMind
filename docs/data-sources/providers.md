@@ -18,6 +18,17 @@ Mantener un inventario auditable de fuentes de datos deportivas y sus capacidade
 
 Esta lista es un punto de investigación, no una afirmación de que cada fuente ofrezca todos los campos o permita cualquier uso.
 
+## Proveedor integrado: OpenFootball
+
+- **Nombre y URL oficial:** OpenFootball (`https://github.com/openfootball`). Recursos consumidos: `football.json` (JSON) y archivos Football.TXT de `south-america`, `champions-league`, `england`, `espana`, `italy`, `world` y `world.more` (rama `master`).
+- **Tipo de fuente:** datasets abiertos versionados en GitHub; no se scrapea HTML.
+- **Licencia:** CC0-1.0. Uso comercial, entrenamiento ML y redistribución permitidos.
+- **Método de adquisición:** descarga HTTP de archivos crudos (`raw.githubusercontent.com`) con User-Agent configurable y reintentos limitados; los originales se guardan en `data/raw/openfootball/{season}/{competition}.{json|txt}`.
+- **Cobertura:** 29 competiciones y 179 temporadas en el catálogo de `apps/analytics/src/matchmind/ingestion/providers/openfootball/catalog.py`: ligas, copas y competiciones internacionales de Colombia, Brasil, Argentina, México, España, Italia (incluida Serie C 2024-25) e Inglaterra (incluida National League 2024-25/2025-26), más UEFA Champions/Europa/Conference League y CONMEBOL Libertadores/Sudamericana. La tabla detallada por competición y temporada está en el README §28.1.
+- **Campos disponibles:** competición, temporada, ronda/fase, fecha, hora (cuando existe), local, visitante, marcador final (prefiriendo 90 minutos cuando la fuente separa prórroga/penales), marcador al descanso (cuando existe) y sede (solo Football.TXT cuando existe).
+- **Campos no disponibles:** xG, tiros, posesión, eventos, alineaciones, lesiones, sanciones, cuotas y estadísticas individuales.
+- **Huecos conocidos:** sin Copa Colombia ni Copa MX; sin copas nacionales 2025-26 de Inglaterra/Italia/España; sin Europa League/Conference League 2025-26; Copa do Brasil solo 2023 y 2025; Copa Argentina solo 2023; National League solo 2024-25 y 2025-26 (temporadas anteriores vacías en la fuente); Serie C solo 2024-25; huecos de temporadas en ligas inglesas/españolas/italianas. `openfootball/copa-libertadores` es un archivo legado y `openfootball/copa-sudamericana` contiene datos no relacionados (Bélgica): no se usan.
+
 ## Registro obligatorio por proveedor
 
 - Nombre y URL oficial.

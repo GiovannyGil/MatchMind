@@ -37,7 +37,7 @@ const STALE_HEARTBEAT_MS = 120_000;
 const DEFAULT_WORKER_TIMEOUT_MS = 180_000;
 
 const jobFixtureInclude = {
-  competition: { select: { id: true, name: true, country: true } },
+  competition: { select: { id: true, name: true, country: true, type: true } },
   season: { select: { id: true, label: true, competitionId: true } },
   homeTeam: { select: { id: true, name: true, country: true } },
   awayTeam: { select: { id: true, name: true, country: true } },

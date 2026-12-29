@@ -19,12 +19,32 @@ export class ListCompetitionsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsString()
   search?: string;
+
+  @IsOptional()
+  @IsString()
+  country?: string;
+
+  @IsOptional()
+  @IsString()
+  type?: string;
 }
 
 export class ListSeasonsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsString()
   competitionId?: string;
+
+  @IsOptional()
+  @IsString()
+  competitionIds?: string;
+
+  @IsOptional()
+  @IsString()
+  country?: string;
+
+  @IsOptional()
+  @IsString()
+  type?: string;
 }
 
 export class ListTeamsQueryDto extends PaginationQueryDto {
@@ -41,6 +61,18 @@ export class ListFixturesQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsString()
   competitionId?: string;
+
+  @IsOptional()
+  @IsString()
+  competitionIds?: string;
+
+  @IsOptional()
+  @IsString()
+  country?: string;
+
+  @IsOptional()
+  @IsString()
+  type?: string;
 
   @IsOptional()
   @IsString()

@@ -16,6 +16,13 @@ import { Pagination } from '@/components/ui/pagination';
 import { Panel } from '@/components/ui/panel';
 import { ErrorBanner, InfoNote, LoadingBlock } from '@/components/ui/states';
 import { StatusBadge } from '@/components/ui/status-badge';
+import {
+  COMPETITION_TYPE_OPTIONS,
+  compareCompetitionsByCountryAndName,
+  competitionTypeLabel,
+  isTopDivisionLeague,
+  sortCompetitionCountries,
+} from '@/lib/competitions';
 import { useIngestionRun, useIngestionRuns, useProviders } from '@/lib/queries';
 import { apiPost } from '@/services/api';
 import {
@@ -44,6 +51,8 @@ function ProviderCard({
   checking: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const catalog = provider.competitionCatalog ?? [];
+  const totalSourceSeasons = catalog.reduce((sum, competition) => sum + competition.seasons.length, 0);
 
   return (
     <article className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5">
@@ -78,7 +87,11 @@ function ProviderCard({
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
         <div>
           <dt className="text-text-secondary">Competiciones</dt>
-          <dd className="mt-0.5 text-text-primary">{provider.availableCompetitions.join(', ') || '—'}</dd>
+          <dd className="mt-0.5 text-text-primary">
+            {catalog.length > 0
+              ? `${formatNumber(catalog.length)} competiciones · ${formatNumber(totalSourceSeasons)} archivos de temporada`
+              : provider.availableCompetitions.join(', ') || '—'}
+          </dd>
         </div>
         <div>
           <dt className="text-text-secondary">Temporadas</dt>
@@ -144,6 +157,20 @@ function ProviderCard({
                 <li key={note}>{note}</li>
               ))}
             </ul>
+          ) : null}
+          {catalog.length > 0 ? (
+            <div>
+              <p className="text-text-primary">Catálogo de competiciones:</p>
+              <ul className="mt-1 space-y-0.5">
+                {catalog.map((competition) => (
+                  <li key={competition.key}>
+                    {competition.name} · {competition.country ?? 'Sin país'} ·{' '}
+                    {competitionTypeLabel(competition.type)} · {competition.seasons.length} temp. ·{' '}
+                    <span className="font-mono text-[10px]">{competition.key}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -249,7 +276,10 @@ export function DataCenterView() {
   const selectedRunId = searchParams.get('run');
   const [page, setPage] = useState(1);
   const [providerKey, setProviderKey] = useState('');
-  const [competitions, setCompetitions] = useState('');
+  const [competitionText, setCompetitionText] = useState('');
+  const [selectedCompetitions, setSelectedCompetitions] = useState<string[]>([]);
+  const [competitionCountry, setCompetitionCountry] = useState('');
+  const [competitionType, setCompetitionType] = useState('');
   const [seasons, setSeasons] = useState('');
   const [dryRun, setDryRun] = useState(true);
   const [formError, setFormError] = useState<string | null>(null);
@@ -257,6 +287,49 @@ export function DataCenterView() {
   const runs = useIngestionRuns({ page, pageSize: 8 });
   const providerList = useMemo(() => providers.data?.items ?? [], [providers.data]);
   const selectedProvider = providerList.find((provider) => provider.key === providerKey) ?? null;
+  const catalog = useMemo(
+    () => selectedProvider?.competitionCatalog ?? [],
+    [selectedProvider],
+  );
+  const hasCatalog = catalog.length > 0;
+  const catalogCountryGroups = useMemo(
+    () =>
+      sortCompetitionCountries(
+        catalog
+          .map((competition) => competition.country)
+          .filter((value): value is string => Boolean(value)),
+      ),
+    [catalog],
+  );
+  const visibleCatalog = useMemo(
+    () =>
+      [...catalog]
+        .filter(
+          (competition) =>
+            (!competitionCountry || competition.country === competitionCountry) &&
+            (!competitionType || competition.type?.toUpperCase() === competitionType),
+        )
+        .sort(compareCompetitionsByCountryAndName),
+    [catalog, competitionCountry, competitionType],
+  );
+  const selectedCompetitionSet = useMemo(
+    () => new Set(selectedCompetitions),
+    [selectedCompetitions],
+  );
+  const topLeagueKeys = useMemo(
+    () =>
+      [...catalog]
+        .filter(
+          (competition) =>
+            (!competitionCountry || competition.country === competitionCountry) &&
+            isTopDivisionLeague(competition),
+        )
+        .map((competition) => competition.key),
+    [catalog, competitionCountry],
+  );
+  const allVisibleSelected =
+    visibleCatalog.length > 0 &&
+    visibleCatalog.every((competition) => selectedCompetitionSet.has(competition.key));
 
   function selectRun(runId: string) {
     router.replace(`/centro-datos?run=${encodeURIComponent(runId)}`, { scroll: false });
@@ -265,9 +338,48 @@ export function DataCenterView() {
   function handleProviderChange(key: string) {
     setProviderKey(key);
     const provider = providerList.find((item) => item.key === key);
-    setCompetitions(provider?.defaultCompetitions.join(', ') ?? '');
+    const defaults = provider?.defaultCompetitions ?? [];
+    setCompetitionText(defaults.join(', '));
+    setSelectedCompetitions(defaults);
+    setCompetitionCountry('');
+    setCompetitionType('');
     setSeasons('');
     setFormError(null);
+  }
+
+  function toggleCatalogCompetition(key: string) {
+    setSelectedCompetitions((current) =>
+      current.includes(key)
+        ? current.filter((value) => value !== key)
+        : [...current, key],
+    );
+  }
+
+  function applyCatalogFilter(nextCountry: string, nextType: string) {
+    setCompetitionCountry(nextCountry);
+    setCompetitionType(nextType);
+    setSelectedCompetitions(
+      catalog
+        .filter(
+          (competition) =>
+            (!nextCountry || competition.country === nextCountry) &&
+            (!nextType || competition.type?.toUpperCase() === nextType),
+        )
+        .map((competition) => competition.key),
+    );
+  }
+
+  function selectVisibleCompetitions() {
+    setSelectedCompetitions(visibleCatalog.map((competition) => competition.key));
+  }
+
+  function selectTopLeagues() {
+    setCompetitionType('');
+    setSelectedCompetitions(topLeagueKeys);
+  }
+
+  function resetToDefaults() {
+    setSelectedCompetitions(selectedProvider?.defaultCompetitions ?? []);
   }
 
   const checkMutation = useMutation({
@@ -301,9 +413,13 @@ export function DataCenterView() {
       provider: providerKey,
       dryRun,
     };
-    const competitionList = splitList(competitions);
+    if (hasCatalog && selectedCompetitions.length === 0) {
+      setFormError('Selecciona al menos una competición o pulsa «Por defecto».');
+      return;
+    }
+    const competitionList = hasCatalog ? selectedCompetitions : splitList(competitionText);
     const seasonList = splitList(seasons);
-    if (competitionList) body.competitions = competitionList;
+    if (competitionList && competitionList.length > 0) body.competitions = competitionList;
     if (seasonList) body.seasons = seasonList;
     setFormError(null);
     createRunMutation.mutate(body);
@@ -348,7 +464,7 @@ export function DataCenterView() {
       <div className="grid gap-6 lg:grid-cols-5">
         <Panel
           title="Nueva importación"
-          description="Elige proveedor, competiciones y temporadas. Usa «Simulación» para validar sin escribir en la base."
+          description="Elige proveedor, país/tipo y competiciones. Usa «Simulación» para validar sin escribir en la base; desmárcala para importar de verdad."
           className="lg:col-span-2"
         >
           <form
@@ -377,28 +493,186 @@ export function DataCenterView() {
               </select>
             </div>
 
-            <div>
-              <label htmlFor="competitions" className="block text-xs font-medium text-text-secondary">
-                Competiciones (separadas por coma)
-              </label>
-              <input
-                id="competitions"
-                type="text"
-                value={competitions}
-                onChange={(event) => setCompetitions(event.target.value)}
-                placeholder={selectedProvider?.availableCompetitions.join(', ') ?? 'en.1, es.1'}
-                className="mt-1 h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-text-primary placeholder:text-text-secondary/70"
-              />
-              {selectedProvider ? (
-                <p className="mt-1 text-[11px] text-text-secondary">
-                  Disponibles: {selectedProvider.availableCompetitions.join(', ')}
+            {hasCatalog ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="block text-xs font-medium text-text-secondary">
+                    Competiciones
+                  </span>
+                  <span className="text-[11px] tabular-nums text-text-secondary">
+                    {formatNumber(selectedCompetitionSet.size)} seleccionadas
+                  </span>
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="import-competition-country"
+                      className="block text-[11px] text-text-secondary"
+                    >
+                      País
+                    </label>
+                    <select
+                      id="import-competition-country"
+                      value={competitionCountry}
+                      onChange={(event) =>
+                        applyCatalogFilter(event.target.value, competitionType)
+                      }
+                      className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2.5 text-xs text-text-primary"
+                    >
+                      <option value="">Todos los países</option>
+                      <optgroup label="Países">
+                        {catalogCountryGroups.domestic.map((name) => (
+                          <option key={name} value={name}>
+                            {name}
+                          </option>
+                        ))}
+                      </optgroup>
+                      {catalogCountryGroups.international.length > 0 ? (
+                        <optgroup label="Organismos internacionales">
+                          {catalogCountryGroups.international.map((name) => (
+                            <option key={name} value={name}>
+                              {name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ) : null}
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="import-competition-type"
+                      className="block text-[11px] text-text-secondary"
+                    >
+                      Tipo
+                    </label>
+                    <select
+                      id="import-competition-type"
+                      value={competitionType}
+                      onChange={(event) =>
+                        applyCatalogFilter(competitionCountry, event.target.value)
+                      }
+                      className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2.5 text-xs text-text-primary"
+                    >
+                      <option value="">Todos los tipos</option>
+                      {COMPETITION_TYPE_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={selectVisibleCompetitions}
+                    aria-pressed={allVisibleSelected}
+                    className={`inline-flex h-8 items-center rounded-md border px-2.5 text-[11px] font-medium transition-colors ${
+                      allVisibleSelected
+                        ? 'border-primary/50 bg-primary/10 text-primary'
+                        : 'border-border text-text-primary hover:bg-surface-elevated'
+                    }`}
+                  >
+                    {competitionCountry || competitionType
+                      ? 'Todas las visibles'
+                      : 'Todas las competiciones'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={selectTopLeagues}
+                    disabled={topLeagueKeys.length === 0}
+                    className="inline-flex h-8 items-center rounded-md border border-border px-2.5 text-[11px] font-medium text-text-primary transition-colors hover:bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {competitionCountry ? 'Solo la liga' : 'Solo primeras divisiones'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetToDefaults}
+                    className="inline-flex h-8 items-center rounded-md border border-border px-2.5 text-[11px] text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary"
+                  >
+                    Por defecto
+                  </button>
+                </div>
+
+                {visibleCatalog.length === 0 ? (
+                  <p className="rounded-lg border border-border bg-background/40 p-2.5 text-xs text-text-secondary">
+                    No hay competiciones con estos filtros.
+                  </p>
+                ) : (
+                  <div className="max-h-72 overflow-y-auto rounded-lg border border-border bg-background/40 p-2.5">
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {visibleCatalog.map((competition) => {
+                        const checked = selectedCompetitionSet.has(competition.key);
+                        return (
+                          <label
+                            key={competition.key}
+                            className={`flex cursor-pointer items-start gap-2 rounded-md border p-2 text-xs transition-colors ${
+                              checked
+                                ? 'border-primary/50 bg-primary/5'
+                                : 'border-border hover:bg-surface-elevated'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleCatalogCompetition(competition.key)}
+                              className="mt-0.5 accent-[var(--color-primary)]"
+                            />
+                            <span className="min-w-0">
+                              <span className="block font-medium text-text-primary">
+                                {competition.name}
+                              </span>
+                              <span className="block text-[11px] leading-relaxed text-text-secondary">
+                                {competition.country ?? 'Sin país'} ·{' '}
+                                {competitionTypeLabel(competition.type)} ·{' '}
+                                <span className="font-mono">{competition.key}</span> ·{' '}
+                                {competition.seasons.length} temp.
+                              </span>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <p className="text-[11px] leading-relaxed text-text-secondary">
+                  Se importarán las competiciones marcadas con todas sus temporadas si dejas
+                  vacío el campo de temporadas. Las importaciones grandes pueden tardar varios
+                  minutos.
                 </p>
-              ) : null}
-            </div>
+              </div>
+            ) : (
+              <div>
+                <label
+                  htmlFor="competitions"
+                  className="block text-xs font-medium text-text-secondary"
+                >
+                  Competiciones (separadas por coma)
+                </label>
+                <input
+                  id="competitions"
+                  type="text"
+                  value={competitionText}
+                  onChange={(event) => setCompetitionText(event.target.value)}
+                  placeholder={
+                    selectedProvider?.availableCompetitions.join(', ') ?? 'en.1, es.1'
+                  }
+                  className="mt-1 h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-text-primary placeholder:text-text-secondary/70"
+                />
+                {selectedProvider ? (
+                  <p className="mt-1 text-[11px] text-text-secondary">
+                    Disponibles: {selectedProvider.availableCompetitions.join(', ')}
+                  </p>
+                ) : null}
+              </div>
+            )}
 
             <div>
               <label htmlFor="seasons" className="block text-xs font-medium text-text-secondary">
-                Temporadas (separadas por coma)
+                Temporadas (separadas por coma; vacío = todas las disponibles)
               </label>
               <input
                 id="seasons"

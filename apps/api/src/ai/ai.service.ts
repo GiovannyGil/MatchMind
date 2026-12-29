@@ -162,7 +162,7 @@ export class AiService {
       include: {
         fixture: {
           include: {
-            competition: { select: { id: true, name: true, country: true } },
+            competition: { select: { id: true, name: true, country: true, type: true } },
             season: { select: { id: true, label: true } },
             homeTeam: { select: { id: true, name: true } },
             awayTeam: { select: { id: true, name: true } },

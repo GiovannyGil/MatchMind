@@ -18,6 +18,9 @@ import { PrismaService } from '../database/prisma.service.js';
 
 export interface ListFixturesQuery extends PaginationQueryDto {
   competitionId?: string;
+  competitionIds?: string;
+  country?: string;
+  type?: string;
   seasonId?: string;
   teamId?: string;
   status?: string;
@@ -33,16 +36,21 @@ export interface ListTeamsQuery extends PaginationQueryDto {
 
 export interface ListSeasonsQuery extends PaginationQueryDto {
   competitionId?: string;
+  competitionIds?: string;
+  country?: string;
+  type?: string;
 }
 
 export interface ListCompetitionsQuery extends PaginationQueryDto {
   search?: string;
+  country?: string;
+  type?: string;
 }
 
 const FORM_WINDOW = 10;
 
 const fixtureInclude = {
-  competition: { select: { id: true, name: true, country: true } },
+  competition: { select: { id: true, name: true, country: true, type: true } },
   season: { select: { id: true, label: true, competitionId: true } },
   homeTeam: { select: { id: true, name: true, country: true } },
   awayTeam: { select: { id: true, name: true, country: true } },
@@ -105,9 +113,11 @@ export class EntitiesService {
     query: ListCompetitionsQuery,
   ): Promise<PaginatedResponse<CompetitionItem>> {
     const { page, pageSize, skip, take } = paginationMeta(query);
-    const where: Prisma.CompetitionWhereInput = query.search
-      ? { name: { contains: query.search } }
-      : {};
+    const where: Prisma.CompetitionWhereInput = {
+      ...(query.search ? { name: { contains: query.search } } : {}),
+      ...(query.country ? { country: query.country } : {}),
+      ...(query.type ? { type: query.type.toUpperCase() } : {}),
+    };
     const [total, rows] = await Promise.all([
       this.prisma.competition.count({ where }),
       this.prisma.competition.findMany({
@@ -137,6 +147,7 @@ export class EntitiesService {
         id: row.id,
         name: row.name,
         country: row.country,
+        type: row.type,
         seasonsCount: row._count.seasons,
         fixturesCount: row._count.fixtures,
         externalIds: externalByInternal.get(row.id) ?? [],
@@ -151,9 +162,28 @@ export class EntitiesService {
 
   async listSeasons(query: ListSeasonsQuery): Promise<PaginatedResponse<SeasonItem>> {
     const { page, pageSize, skip, take } = paginationMeta(query);
-    const where: Prisma.SeasonWhereInput = query.competitionId
-      ? { competitionId: query.competitionId }
-      : {};
+    const requestedCompetitionIds = [
+      ...(query.competitionId ? [query.competitionId] : []),
+      ...(query.competitionIds
+        ? query.competitionIds
+            .split(',')
+            .map((value) => value.trim())
+            .filter(Boolean)
+        : []),
+    ];
+    const where: Prisma.SeasonWhereInput = {
+      ...(requestedCompetitionIds.length > 0
+        ? { competitionId: { in: requestedCompetitionIds } }
+        : {}),
+      ...(query.country || query.type
+        ? {
+            competition: {
+              ...(query.country ? { country: query.country } : {}),
+              ...(query.type ? { type: query.type.toUpperCase() } : {}),
+            },
+          }
+        : {}),
+    };
     const [total, rows] = await Promise.all([
       this.prisma.season.count({ where }),
       this.prisma.season.findMany({
@@ -162,7 +192,7 @@ export class EntitiesService {
         skip,
         take,
         include: {
-          competition: { select: { id: true, name: true, country: true } },
+          competition: { select: { id: true, name: true, country: true, type: true } },
           _count: { select: { fixtures: true } },
         },
       }),
@@ -320,8 +350,26 @@ export class EntitiesService {
   async listFixtures(query: ListFixturesQuery): Promise<PaginatedResponse<FixtureItem>> {
     const { page, pageSize, skip, take } = paginationMeta(query);
     const now = new Date();
+    const requestedCompetitionIds = [
+      ...(query.competitionId ? [query.competitionId] : []),
+      ...(query.competitionIds
+        ? query.competitionIds
+            .split(',')
+            .map((value) => value.trim())
+            .filter(Boolean)
+        : []),
+    ];
+    const competitionWhere: Prisma.CompetitionWhereInput = {
+      ...(requestedCompetitionIds.length > 0
+        ? { id: { in: requestedCompetitionIds } }
+        : {}),
+      ...(query.country ? { country: query.country } : {}),
+      ...(query.type ? { type: query.type.toUpperCase() } : {}),
+    };
     const where: Prisma.FixtureWhereInput = {
-      ...(query.competitionId ? { competitionId: query.competitionId } : {}),
+      ...(Object.keys(competitionWhere).length > 0
+        ? { competition: competitionWhere }
+        : {}),
       ...(query.seasonId ? { seasonId: query.seasonId } : {}),
       ...(query.status ? { status: query.status.toUpperCase() } : {}),
       ...(query.teamId

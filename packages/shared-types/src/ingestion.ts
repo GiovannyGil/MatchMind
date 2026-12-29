@@ -1,5 +1,13 @@
 export type ProviderDecision = 'APPROVED' | 'NEEDS_REVIEW' | 'REJECTED' | string;
 
+export interface ProviderCompetitionOption {
+  key: string;
+  name: string;
+  country: string | null;
+  type: 'LEAGUE' | 'CUP' | 'INTERNATIONAL' | string | null;
+  seasons: string[];
+}
+
 export interface ProviderDescriptor {
   key: string;
   name: string;
@@ -15,6 +23,7 @@ export interface ProviderDescriptor {
   redistributionAllowed: boolean | null;
   coverage: string[];
   availableCompetitions: string[];
+  competitionCatalog: ProviderCompetitionOption[];
   defaultCompetitions: string[];
   seasons: string[];
   requiresCredentials: boolean;

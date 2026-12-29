@@ -2100,13 +2100,15 @@ El agente debe mantener esta lista actualizada con `[x]` únicamente cuando exis
 - [x] Fallo de Ollama no bloquea la plataforma (probado deteniendo Ollama: health 200, análisis estadístico completado, chat/explicación 503 y UI en estado `Sin conexión`; Ollama reiniciado después).
 
 ### Data Center
-- [x] Adaptador OpenFootball implementado (`apps/analytics/src/matchmind/ingestion/providers/openfootball/`).
-- [x] Parser y contratos Pydantic probados.
-- [x] Normalización y validación implementadas (Python + `parseIngestionPayload` en NestJS).
-- [x] Dry-run funcional (`en.1` `2025-26,2026-27`: 760 partidos leídos, 430 finalizados, 330 programados, 0 incidencias; también ejecutado desde la UI).
-- [x] Importación real funcional (`en.1` `2024-25,2025-26,2026-27`: 1140 partidos, 810 finalizados, 330 programados, 25 equipos, 1 competición, 3 temporadas).
-- [x] Recepción y persistencia vía NestJS/Prisma (límite JSON de 50 MB para importaciones masivas).
-- [x] Importación idempotente (segunda ejecución: 0 insertados, 1169 omitidos).
+- [x] Adaptador OpenFootball implementado (`apps/analytics/src/matchmind/ingestion/providers/openfootball/`) para `football.json` y Football.TXT de los repositorios OpenFootball (`football.json`, `south-america`, `champions-league`, `england`, `espana`, `italy`, `world`, `world.more`).
+- [x] Catálogo explícito de 29 competiciones (`catalog.py`): ligas, copas y competiciones internacionales de Colombia, Brasil, Argentina, México, España, Italia e Inglaterra (incluidas National League y Serie C), más UEFA Champions/Europa/Conference League y CONMEBOL Libertadores/Sudamericana, con tipo (`LEAGUE`, `CUP`, `INTERNATIONAL`) y país/organismo.
+- [x] Parser JSON y parser Football.TXT propios (fechas sin año, prórroga/penales sin contar penales como goles, equipos con sufijo de país) y contratos Pydantic probados.
+- [x] Normalización y validación implementadas (Python + `parseIngestionPayload` en NestJS; hasta 100.000 partidos por payload y cuerpo JSON de 50 MB).
+- [x] Dry-run funcional (CLI y UI; `en.1` `2025-26,2026-27`: 760 partidos leídos, 430 finalizados, 330 programados, 0 incidencias).
+- [x] Importación real ampliada completada: 29 competiciones, 179 temporadas, 1.210 equipos y 55.761 partidos (52.273 finalizados, 3.488 programados; 179 archivos originales guardados en `data/raw/openfootball/{season}/{competition}.{json|txt}`). Se conservaron los registros previos de `en.1` (mismos IDs y `2024-25/en.1.json`).
+- [x] Recepción y persistencia vía NestJS/Prisma con transacción ampliada para importaciones masivas (la importación completa final tardó ~42 s con descarga real).
+- [x] Importación idempotente (segunda ejecución de `en.1`: 0 insertados, 0 actualizados, 4.622 omitidos; reimportación completa: solo se insertaron las competiciones/temporadas/equipos/partidos nuevos, sin duplicar los existentes).
+- [x] Incidencias controladas y visibles: 226 en la importación completa (24 partidos duplicados, 162 no disputados, 14 con equipos `N.N.` en copas CONMEBOL y 26 colisiones de alias de equipo); ninguna importación fallida ni parse error.
 - [x] Historial de ejecuciones y errores visible (Centro de datos, detalle por ejecución).
 
 ### Analytics
@@ -2122,8 +2124,8 @@ El agente debe mantener esta lista actualizada con `[x]` únicamente cuando exis
 ### Interfaz
 - [x] Dashboard conectado a datos reales.
 - [x] Estado de servicios visible (API, SQLite, Ollama, proveedores y cobertura).
-- [x] Data Center operativo (proveedores, comprobación, dry-run/importación, historial y detalle).
-- [x] Football Explorer conectado (competiciones, filtros, paginación, enlaces a partidos y predicciones).
+- [x] Data Center operativo (proveedores, comprobación, selector de competiciones por país/tipo con acciones «Todas las visibles», «Solo la liga» y «Por defecto», dry-run/importación, historial y detalle).
+- [x] Football Explorer conectado (filtros por país, tipo y selección múltiple de competiciones con «Todas las competiciones» y «Solo la liga», temporadas filtradas por país/tipo/competiciones, paginación, enlaces a partidos y predicciones).
 - [x] Match Center conectado (forma local/visitante, datos faltantes, ejecución de análisis y seguimiento del trabajo).
 - [x] Prediction Center conectado (1X2 con Recharts, xG, over/under, BTTS, marcadores, matriz, Monte Carlo, features, calidad y explicaciones).
 - [x] AI Analyst conectado a Ollama (estado, chat, explicación de análisis guardado y validación de cifras).
@@ -2133,14 +2135,35 @@ El agente debe mantener esta lista actualizada con `[x]` únicamente cuando exis
 
 ### Validación final
 - [x] Flujo completo probado de extremo a extremo con datos reales y navegador (importar → persistir → validar → analizar → guardar → explicar → visualizar; incluye modo offline de Ollama).
-- [x] Build, lint y typecheck aprobados (`pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`: 38 pruebas API; `pnpm --filter @matchmind/api test:e2e`: 2 pruebas).
-- [x] Pytest, Ruff y MyPy aprobados (30 pruebas, Ruff sin hallazgos, MyPy strict sin errores en 27 archivos).
+- [x] Build, lint y typecheck aprobados (`pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`: 43 pruebas API en 8 archivos; `pnpm --filter @matchmind/api test:e2e`: 2 pruebas).
+- [x] Pytest, Ruff y MyPy aprobados (35 pruebas, Ruff sin hallazgos, MyPy strict sin errores en 28 archivos).
+- [x] Explorador y Centro de datos verificados en navegador con datos reales (filtros por país/tipo, selección múltiple, «Solo la liga», temporadas filtradas y selector de catálogo); análisis real ejecutado sobre LaLiga y CONMEBOL Libertadores.
 - [x] README actualizado con comandos reales.
 - [x] Limitaciones y cobertura de datos documentadas.
 
 ## 28.1. Entrega actual: operación local verificada
 
-Fecha de verificación: 2026-12-28.
+Fecha de verificación: 2026-12-29.
+
+### Ampliación de cobertura (29 competiciones)
+
+La fuente son los archivos públicos JSON y Football.TXT de la organización OpenFootball en GitHub (rama `master`, licencia CC0-1.0). El catálogo se define en `apps/analytics/src/matchmind/ingestion/providers/openfootball/catalog.py`; el proveedor expone `competitionCatalog` con clave, nombre, país, tipo y temporadas disponibles para que la UI construya los selectores.
+
+| Bloques | Competiciones incluidas |
+|---|---|
+| Inglaterra | `en.1` English Premier League (2015-16..2026-27); `en.2` EFL Championship (2015-16, 2018-19..2026-27); `en.3` EFL League One y `en.4` EFL League Two (2015-16, 2018-19..2020-21, 2024-25..2025-26); `en.5` National League (2024-25..2025-26); `en.fa.cup` FA Cup y `en.efl.cup` EFL Cup (2021-22..2024-25) |
+| España | `es.1` LaLiga (2015-16..2026-27); `es.2` LaLiga Hypermotion (2015-16..2020-21, 2024-25..2025-26); `es.cup` Copa del Rey (2020-21..2024-25) |
+| Italia | `it.1` Serie A (2015-16..2026-27); `it.2` Serie B (2015-16..2020-21, 2024-25..2025-26); `it.3a`/`it.3b`/`it.3c` Serie C grupos North & Central West, North & Central East y South (2024-25); `it.cup` Coppa Italia (2020-21..2024-25) |
+| México | `mx.1` Liga MX y `mx.2` Liga de Expansión MX (2018-19..2024-25) |
+| Brasil | `br.1` Brasileirão Série A (2018..2026); `br.2` Brasileirão Série B (2018..2025); `br.cup` Copa do Brasil (2023 y 2025) |
+| Argentina | `ar.1` Primera División (2018-19, 2019-20, 2020..2025); `ar.cup` Copa Argentina (2023) |
+| Colombia | `co.1` Categoría Primera A (2023..2025) |
+| UEFA | `uefa.cl` Champions League (2015-16..2025-26); `uefa.el` Europa League (2020-21..2024-25); `uefa.conf` Conference League (2021-22..2024-25) |
+| CONMEBOL | `copa.l` Libertadores (2018..2026); `copa.s` Sudamericana (2018..2025) |
+
+Totales verificados en SQLite tras importar el catálogo completo (ejecución `FULL` final `ing_716f2ddf-82b6-4f21-a5d6-b22174d93247`): 29 competiciones, 179 temporadas, 1.210 equipos, 55.761 partidos (52.273 finalizados y 3.488 programados) y 179 snapshots originales. Los equipos nuevos de esta ampliación se insertaron de forma idempotente (2.221 registros nuevos: 4 competiciones, 5 temporadas, 43 equipos y 2.169 partidos; el resto se omitió sin duplicar). La UI permite filtrar por país (los siete países y los organismos UEFA/CONMEBOL), por tipo (Liga/Copa/Internacional), seleccionar competiciones concretas y aplicar «Solo la liga» (primera división del país seleccionado). El endpoint `GET /api/v1/seasons` acepta `competitionId`, `competitionIds`, `country` y `type`, y `GET /api/v1/fixtures` acepta `competitionIds`, `country` y `type` además de los filtros existentes.
+
+**Huecos conocidos de la fuente (no inventados):** no hay Copa Colombia ni Copa MX en los repositorios revisados; no hay FA Cup, EFL Cup, Coppa Italia ni Copa del Rey 2025-26; no hay Europa League ni Conference League 2025-26; Copa do Brasil solo está para 2023 y 2025; Copa Argentina solo para 2023; National League solo tiene partidos parseables en 2024-25 y 2025-26 (los archivos anteriores están vacíos en la fuente); Serie C solo está disponible para 2024-25; las ligas de Inglaterra/España/Italia tienen huecos de temporadas (ver tabla); no existe fuente de baseline ML real, por lo que esa casilla sigue sin marcar. Los archivos `openfootball/copa-libertadores` (archivo legado) y `openfootball/copa-sudamericana` (contiene datos de Bélgica) no se usaron; las copas CONMEBOL se toman de `openfootball/south-america`. En Football.TXT la hora se conserva como UTC sin conversión y los penales no se cuentan como goles (se prefiere el marcador de 90 minutos entre paréntesis); los partidos cancelados/aplazados/abandonados y las líneas `N.N.` sin equipos se omiten como incidencias controladas.
 
 ### Comandos reales (Windows/PowerShell desde la raíz)
 
@@ -2167,8 +2190,12 @@ ollama pull qwen3.5:4b                         # servicio local en http://127.0.
 # Ingestión OpenFootball desde la CLI (equivalente a la UI)
 apps/analytics/.venv/Scripts/python -m matchmind.cli providers
 apps/analytics/.venv/Scripts/python -m matchmind.cli check --provider openfootball
+# Sin --seasons se importan todas las temporadas disponibles de las competiciones indicadas
+apps/analytics/.venv/Scripts/python -m matchmind.cli ingest --provider openfootball --competition co.1 --dry-run
 apps/analytics/.venv/Scripts/python -m matchmind.cli ingest --provider openfootball --competition en.1 --seasons 2025-26,2026-27 --dry-run
-apps/analytics/.venv/Scripts/python -m matchmind.cli ingest --provider openfootball --competition en.1 --seasons 2024-25,2025-26,2026-27
+apps/analytics/.venv/Scripts/python -m matchmind.cli ingest --provider openfootball --competition co.1,es.cup,uefa.cl
+# Catálogo completo (29 competiciones, 179 temporadas, 55.761 partidos; ~45 s con red)
+apps/analytics/.venv/Scripts/python -m matchmind.cli ingest --provider openfootball --all-competitions
 apps/analytics/.venv/Scripts/python -m matchmind.cli validate-data
 
 # Backtest walk-forward y subida de la evaluación
@@ -2197,18 +2224,20 @@ cd apps/analytics
 
 ### Cobertura de datos y limitaciones conocidas
 
-- Fuente: OpenFootball `football.json` (licencia CC0-1.0). Importadas `en.1` temporadas 2024-25, 2025-26 y 2026-27 (esta última con calendario futuro parcial).
-- Solo se dispone de calendario y marcadores: no hay xG, tiros, posesión, alineaciones, lesiones, sanciones ni cuotas. El resultado del modelo lo declara en `missingFields` y limita la calidad de datos.
-- El único modelo es el baseline Poisson (`poisson-baseline-1`). No hay baseline ML ni XGBoost todavía; el backtest compara el modelo frente a un baseline empírico de frecuencias base.
+- Fuente: OpenFootball (licencia CC0-1.0): recursos JSON de `openfootball/football.json` y archivos Football.TXT de los repositorios `south-america`, `champions-league`, `england`, `espana`, `italy`, `world` y `world.more`. Importadas las 29 competiciones del catálogo (ver §28.1) con 179 temporadas, 1.210 equipos y 55.761 partidos; los snapshots originales quedan en `data/raw/openfootball/{season}/{competition}.{json|txt}` (179 archivos, incluido el `en.1.json` previo).
+- La importación completa puede lanzarse desde el Centro de datos o con `--all-competitions`; el formulario permite filtrar por país/tipo, marcar competiciones concretas, usar «Solo la liga» o «Por defecto» y dejar temporadas vacías para importar todas las disponibles. Si se seleccionan varias competiciones, el selector de temporadas del Explorador y el calendario se filtran de forma coherente.
+- Solo se dispone de calendario y marcadores (más ronda/fase y hora cuando la fuente existe): no hay xG, tiros, posesión, alineaciones, lesiones, sanciones ni cuotas. El resultado del modelo lo declara en `missingFields` y limita la calidad de datos. La hora de Football.TXT se interpreta como UTC sin conversión.
+- En competiciones internacionales los equipos con sufijo de país (`Arsenal FC (ENG)`) comparten identidad con su liga doméstica cuando el nombre normalizado coincide; si la fuente usa un nombre distinto, pueden quedar como entidades separadas y registrarse una colisión de alias (26 incidencias en la importación completa), sin fusionar automáticamente.
+- El único modelo es el baseline Poisson (`poisson-baseline-1`). No hay baseline ML ni XGBoost todavía; el backtest compara el modelo frente a un baseline empírico de frecuencias base. `Baseline ML evaluado antes de XGBoost` permanece sin marcar.
 - La UI se verificó en Chromium de escritorio; no se probó en otros navegadores ni en móvil (fuera de alcance).
-- La importación descarga archivos JSON remotos de OpenFootball; sin red, dry-run/importación fallan de forma controlada mientras el resto de la plataforma sigue operativa.
+- La importación descarga archivos remotos de OpenFootball; sin red, dry-run/importación fallan de forma controlada mientras el resto de la plataforma sigue operativa. Los huecos de cobertura de la fuente se detallan en §28.1 y no se rellenan con datos simulados.
 - Jugadores y Simulador de alineaciones permanecen como marcadores de posición fuera del alcance actual.
-- `qwen3.5:4b` corre en local con Ollama; la validación de explicaciones comprueba los porcentajes citados contra el resultado guardado, pero no sustituye la revisión humana.
+- `qwen3.5:4b` corre en local con Ollama; la validación de explicaciones comprueba los porcentajes citados contra el resultado guardado, pero no sustituye la revisión humana. Ollama sigue siendo opcional y su ausencia no bloquea la plataforma.
 - El backtest se ejecuta bajo demanda con la CLI (no hay planificador periódico) y la evaluación se sube con `--upload`.
 
 ### Próxima entrega propuesta
 
 1. Baseline ML (regresión logística 1X2 con features temporales) evaluado en walk-forward frente al baseline empírico antes de considerar XGBoost.
 2. Pruebas e2e automatizadas del flujo completo (ingestión → análisis → explicación) y pruebas de componentes web.
-3. Ampliación de competiciones/temporadas OpenFootball y páginas de detalle de competición y temporada.
+3. Páginas de detalle de competición/temporada y ampliación de copas cuando la fuente publique nuevas temporadas (Copa Colombia, Copa MX, copas europeas y nacionales 2025-26).
 

@@ -118,7 +118,7 @@ describe('AiService', () => {
       fixture: {
         id: 'fx_1',
         scheduledAt: new Date('2026-01-02T00:00:00Z'),
-        competition: { id: 'c', name: 'PL', country: 'England' },
+        competition: { id: 'c', name: 'PL', country: 'England', type: 'LEAGUE' },
         season: { id: 's', label: '2025-26' },
         homeTeam: { id: 'h', name: 'Home' },
         awayTeam: { id: 'a', name: 'Away' },

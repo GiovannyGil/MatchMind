@@ -4,6 +4,7 @@ export interface NormalizedCompetitionInput {
   externalId: string;
   name: string;
   country: string | null;
+  type: string | null;
 }
 
 export interface NormalizedSeasonInput {
@@ -67,7 +68,7 @@ export interface IngestionPayloadInput {
 const ISO_WITH_TZ =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const MAX_FIXTURES = 50_000;
+const MAX_FIXTURES = 100_000;
 
 function fail(message: string, details: unknown[] = []): never {
   throw new BadRequestException({
@@ -159,7 +160,14 @@ export function parseIngestionPayload(input: unknown): IngestionPayloadInput {
     const path = `competitions[${index}]`;
     if (!isRecord(entry)) {
       errors.push(`${path}: debe ser un objeto.`);
-      return { externalId: '', name: '', country: null };
+      return { externalId: '', name: '', country: null, type: null };
+    }
+    const competitionType = optionalString(entry.type, `${path}.type`, errors);
+    if (
+      competitionType !== null &&
+      !['LEAGUE', 'CUP', 'INTERNATIONAL'].includes(competitionType)
+    ) {
+      errors.push(`${path}.type: debe ser LEAGUE, CUP o INTERNATIONAL.`);
     }
     return {
       externalId: requireString(entry.externalId, `${path}.externalId`, errors, {
@@ -167,6 +175,7 @@ export function parseIngestionPayload(input: unknown): IngestionPayloadInput {
       }),
       name: requireString(entry.name, `${path}.name`, errors, { maxLength: 200 }),
       country: optionalString(entry.country, `${path}.country`, errors),
+      type: competitionType,
     };
   });
 

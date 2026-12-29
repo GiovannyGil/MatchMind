@@ -201,7 +201,7 @@ export class IngestionService {
     if (dto.dryRun) args.push('--dry-run');
 
     this.analyticsRunner.spawnAnalyticsTask(args, {
-      timeoutMs: 300_000,
+      timeoutMs: 900_000,
       onExit: (result) => {
         void this.handleProcessExit(run.id, result).catch((error: unknown) => {
           this.logger.error(
@@ -223,7 +223,7 @@ export class IngestionService {
     const code = result.timedOut ? 'INGESTION_TIMEOUT' : 'INGESTION_WORKER_FAILED';
     const detail = `${result.stderr.slice(-300)} ${result.stdout.slice(-400)}`.trim();
     const message = result.timedOut
-      ? 'La importación excedió el tiempo máximo permitido (300 s).'
+      ? 'La importación excedió el tiempo máximo permitido (900 s).'
       : `El proceso de importación terminó sin confirmar la ejecución (código ${String(result.exitCode)}). ${detail}`.trim();
     await this.failRun(runId, { code, message });
   }
@@ -504,27 +504,54 @@ export class IngestionService {
           // Competiciones
           for (const competition of payload.competitions) {
             const existingId = mapping.get(`competition:${competition.externalId}`);
-            if (existingId) {
-              const existing = await tx.competition.findUnique({ where: { id: existingId } });
-              if (existing) {
-                const changed =
-                  existing.name !== competition.name || existing.country !== competition.country;
-                if (changed) {
-                  await tx.competition.update({
-                    where: { id: existing.id },
-                    data: { name: competition.name, country: competition.country },
-                  });
-                  counters.updated += 1;
-                } else {
-                  counters.skipped += 1;
+            let existing = existingId
+              ? await tx.competition.findUnique({ where: { id: existingId } })
+              : null;
+            if (!existing && !existingId) {
+              // Reutiliza una competición ya importada por otro proveedor con la misma clave
+              // externa (p. ej. ESPN/OpenFootball comparten 'mx.1') para no dividir sus datos.
+              const sharedMapping = await tx.providerMapping.findFirst({
+                where: {
+                  entityType: 'competition',
+                  externalId: competition.externalId,
+                  providerId: { not: provider.id },
+                },
+                orderBy: { createdAt: 'asc' },
+              });
+              if (sharedMapping) {
+                existing = await tx.competition.findUnique({
+                  where: { id: sharedMapping.internalId },
+                });
+                if (existing) {
+                  await setMapping('competition', competition.externalId, existing.id);
                 }
-                continue;
               }
+            }
+            if (existing) {
+              const changed =
+                existing.name !== competition.name ||
+                existing.country !== competition.country ||
+                existing.type !== competition.type;
+              if (changed) {
+                await tx.competition.update({
+                  where: { id: existing.id },
+                  data: {
+                    name: competition.name,
+                    country: competition.country,
+                    type: competition.type,
+                  },
+                });
+                counters.updated += 1;
+              } else {
+                counters.skipped += 1;
+              }
+              continue;
             }
             const created = await tx.competition.create({
               data: {
                 name: competition.name,
                 country: competition.country,
+                type: competition.type,
               },
             });
             await setMapping('competition', competition.externalId, created.id);
@@ -788,7 +815,7 @@ export class IngestionService {
             });
           }
         },
-        { maxWait: 10_000, timeout: 180_000 },
+        { maxWait: 20_000, timeout: 600_000 },
       );
     } catch (error) {
       if (error instanceof BadRequestException) throw error;

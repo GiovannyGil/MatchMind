@@ -8,6 +8,14 @@ from matchmind.contracts.base import ContractModel
 FixtureStatus = Literal["SCHEDULED", "FINISHED"]
 
 
+class ProviderCompetition(ContractModel):
+    key: str
+    name: str
+    country: str | None = None
+    type: str | None = None
+    seasons: list[str] = Field(default_factory=list)
+
+
 class ProviderDescriptor(ContractModel):
     key: str
     name: str
@@ -23,6 +31,7 @@ class ProviderDescriptor(ContractModel):
     redistribution_allowed: bool | None = None
     coverage: list[str] = Field(default_factory=list)
     available_competitions: list[str] = Field(default_factory=list)
+    competition_catalog: list[ProviderCompetition] = Field(default_factory=list)
     default_competitions: list[str] = Field(default_factory=list)
     seasons: list[str] = Field(default_factory=list)
     requires_credentials: bool = False
@@ -36,6 +45,7 @@ class NormalizedCompetition(ContractModel):
     external_id: str = Field(min_length=1)
     name: str = Field(min_length=1)
     country: str | None = None
+    type: str | None = None
 
 
 class NormalizedSeason(ContractModel):
