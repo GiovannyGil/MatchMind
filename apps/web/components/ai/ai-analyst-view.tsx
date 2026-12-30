@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Bot,
   BrainCircuit,
+  LoaderCircle,
   MessageSquare,
   RefreshCw,
   Send,
@@ -45,6 +46,15 @@ function extractPullCommand(error: unknown): string | null {
   return null;
 }
 
+function PullCommandNote({ command }: { command: string }) {
+  return (
+    <p className="inset px-3 py-2.5 text-xs leading-relaxed text-text-secondary">
+      Ollama está activo pero falta el modelo. Instálalo manualmente con:{' '}
+      <code className="code">{command}</code>
+    </p>
+  );
+}
+
 function AnalysisExplanationPanel({ analysisId }: { analysisId: string }) {
   const queryClient = useQueryClient();
   const job = useAnalysisJob(analysisId);
@@ -80,15 +90,15 @@ function AnalysisExplanationPanel({ analysisId }: { analysisId: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-border bg-background/40 p-4">
+      <div className="inset p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <p className="text-sm font-medium text-text-primary">
+          <div className="min-w-0">
+            <p className="text-sm font-medium leading-snug text-text-primary">
               {data.fixture
                 ? `${data.fixture.homeTeam.name} vs ${data.fixture.awayTeam.name}`
                 : data.id}
             </p>
-            <p className="mt-0.5 text-xs text-text-secondary">
+            <p className="mt-1 text-xs text-text-secondary">
               {data.fixture
                 ? `${data.fixture.competition.name} · ${data.fixture.season.label} · ${formatDateTime(data.fixture.scheduledAt)}`
                 : data.id}
@@ -98,68 +108,70 @@ function AnalysisExplanationPanel({ analysisId }: { analysisId: string }) {
         </div>
 
         {data.fixture ? (
-          <p className="mt-2 text-xs text-text-secondary">
-            Corte: {formatDateTime(data.predictionCutoff)} ·{' '}
-            <Link href={`/partidos?fixture=${data.fixture.id}`} className="text-primary hover:underline">
-              Abrir en Match Center
+          <p className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-text-secondary">
+            <span>Corte: {formatDateTime(data.predictionCutoff)}</span>
+            <Link href={`/partidos?fixture=${data.fixture.id}`} className="link">
+              Abrir en Partidos
             </Link>
             {data.predictionId ? (
-              <>
-                {' · '}
-                <Link
-                  href={`/predicciones?prediction=${data.predictionId}`}
-                  className="text-primary hover:underline"
-                >
-                  Ver predicción
-                </Link>
-              </>
+              <Link href={`/predicciones?prediction=${data.predictionId}`} className="link">
+                Ver predicción
+              </Link>
             ) : null}
           </p>
         ) : null}
 
         {result ? (
-          <dl className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-            <div className="rounded-md border border-border bg-surface p-2.5">
+          <dl className="mt-4 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+            <div className="rounded-[10px] border border-border bg-surface p-2.5">
               <dt className="text-text-secondary">Local</dt>
-              <dd className="mt-0.5 font-semibold tabular-nums text-text-primary">
+              <dd className="mt-1 font-mono text-sm font-medium tabular-nums text-text-primary">
                 {formatPercent(result.probabilities.homeWin)}
               </dd>
             </div>
-            <div className="rounded-md border border-border bg-surface p-2.5">
+            <div className="rounded-[10px] border border-border bg-surface p-2.5">
               <dt className="text-text-secondary">Empate</dt>
-              <dd className="mt-0.5 font-semibold tabular-nums text-text-primary">
+              <dd className="mt-1 font-mono text-sm font-medium tabular-nums text-text-primary">
                 {formatPercent(result.probabilities.draw)}
               </dd>
             </div>
-            <div className="rounded-md border border-border bg-surface p-2.5">
+            <div className="rounded-[10px] border border-border bg-surface p-2.5">
               <dt className="text-text-secondary">Visitante</dt>
-              <dd className="mt-0.5 font-semibold tabular-nums text-text-primary">
+              <dd className="mt-1 font-mono text-sm font-medium tabular-nums text-text-primary">
                 {formatPercent(result.probabilities.awayWin)}
               </dd>
             </div>
-            <div className="rounded-md border border-border bg-surface p-2.5">
+            <div className="rounded-[10px] border border-border bg-surface p-2.5">
               <dt className="text-text-secondary">Calidad</dt>
-              <dd className="mt-0.5 font-semibold text-text-primary">{result.dataQuality.level}</dd>
+              <dd className="mt-1 text-sm font-medium text-text-primary">
+                {result.dataQuality.level}
+              </dd>
             </div>
           </dl>
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="max-w-xl">
           <h3 className="text-sm font-medium text-text-primary">Explicación del análisis</h3>
-          <p className="mt-0.5 text-xs text-text-secondary">
-            La IA redacta el contexto; las cifras se validan contra el resultado estadístico guardado.
+          <p className="mt-1 text-xs leading-relaxed text-text-secondary">
+            La IA redacta el contexto; las cifras se validan contra el resultado estadístico
+            guardado.
           </p>
         </div>
         <button
           type="button"
           disabled={data.status !== 'SUCCEEDED' || explain.isPending}
           onClick={() => explain.mutate()}
-          className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md bg-primary px-3.5 text-sm font-medium text-background transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+          className="btn btn-primary shrink-0"
         >
           {explain.isPending ? (
-            <RefreshCw size={15} strokeWidth={1.5} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+            <RefreshCw
+              size={15}
+              strokeWidth={1.5}
+              aria-hidden="true"
+              className="animate-spin motion-reduce:animate-none"
+            />
           ) : (
             <Sparkles size={15} strokeWidth={1.5} aria-hidden="true" />
           )}
@@ -169,18 +181,8 @@ function AnalysisExplanationPanel({ analysisId }: { analysisId: string }) {
 
       {explainError ? (
         <div className="space-y-2">
-          <ErrorBanner
-            error={explainError}
-            title="No se pudo generar la explicación con IA"
-          />
-          {pullCommand ? (
-            <p className="rounded-lg border border-border bg-background/50 p-2.5 text-xs text-text-secondary">
-              Ollama está activo pero falta el modelo. Instálalo manualmente con:{' '}
-              <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-text-primary">
-                {pullCommand}
-              </code>
-            </p>
-          ) : null}
+          <ErrorBanner error={explainError} title="No se pudo generar la explicación con IA" />
+          {pullCommand ? <PullCommandNote command={pullCommand} /> : null}
         </div>
       ) : null}
 
@@ -241,7 +243,7 @@ export function AiAnalystView() {
   const atMessageLimit = messages.length >= 20;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Analista IA"
         description="Explicaciones y consultas en lenguaje natural con un LLM local opcional. Los cálculos siempre provienen del motor estadístico."
@@ -249,7 +251,7 @@ export function AiAnalystView() {
           <button
             type="button"
             onClick={() => void aiStatus.refetch()}
-            className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm text-text-primary transition-colors hover:bg-surface-elevated"
+            className="btn btn-secondary"
           >
             <RefreshCw
               size={15}
@@ -262,8 +264,10 @@ export function AiAnalystView() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
-        <div className="space-y-6">
+      <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <div
+          className={`min-w-0 space-y-6 ${selectedAnalysisId ? 'order-last lg:order-none' : ''}`}
+        >
           <Panel title="Estado del proveedor local">
             {aiStatus.isLoading ? <LoadingBlock label="Comprobando Ollama…" /> : null}
             {aiStatus.isError ? (
@@ -285,34 +289,38 @@ export function AiAnalystView() {
                           : 'OFFLINE'
                     }
                   />
-                  <span className="font-mono text-text-secondary">{status.baseUrl}</span>
+                  <span className="break-all font-mono text-text-muted">{status.baseUrl}</span>
                 </div>
                 <p className="leading-relaxed text-text-secondary">{status.message}</p>
                 {status.pullCommand ? (
-                  <p className="rounded-md border border-border bg-background/40 p-2.5">
-                    Comando manual:{' '}
-                    <code className="font-mono text-text-primary">{status.pullCommand}</code>
+                  <p className="inset px-3 py-2.5 leading-relaxed">
+                    Comando manual: <code className="code">{status.pullCommand}</code>
                   </p>
                 ) : null}
                 <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
                   <div>
-                    <dt className="text-text-secondary">Modelo configurado</dt>
+                    <dt className="text-text-muted">Modelo configurado</dt>
                     <dd className="mt-0.5 break-all text-text-primary">{status.configuredModel}</dd>
                   </div>
                   <div>
-                    <dt className="text-text-secondary">Latencia</dt>
-                    <dd className="mt-0.5 tabular-nums text-text-primary">
+                    <dt className="text-text-muted">Latencia</dt>
+                    <dd className="mt-0.5 font-mono tabular-nums text-text-primary">
                       {status.latencyMs !== null ? `${status.latencyMs} ms` : '—'}
                     </dd>
                   </div>
                 </dl>
                 {status.models.length > 0 ? (
                   <div>
-                    <p className="mb-1.5 text-text-secondary">Modelos locales detectados</p>
+                    <p className="mb-1.5 text-text-muted">Modelos locales detectados</p>
                     <ul className="space-y-1">
                       {status.models.map((model) => (
-                        <li key={model.name} className="flex items-center justify-between gap-2 rounded border border-border bg-background/40 px-2 py-1.5">
-                          <span className="truncate font-mono text-text-primary">{model.name}</span>
+                        <li
+                          key={model.name}
+                          className="flex items-center justify-between gap-2 rounded-[8px] border border-border bg-background/50 px-2.5 py-1.5"
+                        >
+                          <span className="truncate font-mono text-text-primary">
+                            {model.name}
+                          </span>
                           <span className="shrink-0 text-text-secondary">
                             {model.parameterSize ?? '—'}
                             {model.quantization ? ` · ${model.quantization}` : ''}
@@ -322,7 +330,7 @@ export function AiAnalystView() {
                     </ul>
                   </div>
                 ) : null}
-                <p className="text-text-secondary">
+                <p className="text-text-muted">
                   Última comprobación: {formatDateTime(status.checkedAt)}
                 </p>
               </div>
@@ -332,6 +340,7 @@ export function AiAnalystView() {
           <Panel
             title="Análisis guardados"
             description="Elige un análisis completado para explicarlo."
+            compact
           >
             {jobs.isLoading ? <LoadingBlock label="Cargando análisis…" /> : null}
             {jobs.isError ? (
@@ -346,7 +355,7 @@ export function AiAnalystView() {
                 compact
                 icon={BrainCircuit}
                 title="Sin análisis completados"
-                description="Ejecuta un análisis desde Match Center para poder explicarlo aquí."
+                description="Ejecuta un análisis desde Partidos para poder explicarlo aquí."
               />
             ) : null}
             {jobs.data && jobs.data.items.length > 0 ? (
@@ -363,18 +372,18 @@ export function AiAnalystView() {
                           })
                         }
                         aria-current={active ? 'true' : undefined}
-                        className={`w-full rounded-md border p-2.5 text-left text-xs transition-colors ${
+                        className={`w-full rounded-[10px] border p-2.5 text-left text-xs transition-colors ${
                           active
-                            ? 'border-primary/50 bg-primary/5'
+                            ? 'border-primary/40 bg-primary/8'
                             : 'border-transparent hover:bg-surface-elevated'
                         }`}
                       >
-                        <span className="block font-medium text-text-primary">
+                        <span className="block text-[13px] font-medium leading-snug text-text-primary">
                           {job.fixture
                             ? `${job.fixture.homeTeam.name} vs ${job.fixture.awayTeam.name}`
                             : job.id}
                         </span>
-                        <span className="mt-0.5 block text-text-secondary">
+                        <span className="mt-1 block text-text-secondary">
                           {job.fixture
                             ? `${job.fixture.competition.name} · ${formatDateTime(job.fixture.scheduledAt)}`
                             : formatDateTime(job.createdAt)}
@@ -388,10 +397,12 @@ export function AiAnalystView() {
           </Panel>
         </div>
 
-        <div className="space-y-6">
+        <div
+          className={`min-w-0 space-y-6 ${selectedAnalysisId ? 'order-first lg:order-none' : ''}`}
+        >
           <Panel
             title="Explicar un análisis"
-            description="Contexto estructurado del resultado guardado + validación de cifras citadas."
+            description="Contexto estructurado del resultado guardado y validación de cifras citadas."
           >
             {selectedAnalysisId ? (
               <AnalysisExplanationPanel analysisId={selectedAnalysisId} />
@@ -416,7 +427,7 @@ export function AiAnalystView() {
                     setChatError(null);
                     setLastMeta(null);
                   }}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs text-text-primary transition-colors hover:bg-surface-elevated"
+                  className="btn btn-secondary btn-sm"
                 >
                   <Trash2 size={13} strokeWidth={1.5} aria-hidden="true" />
                   Limpiar
@@ -449,10 +460,10 @@ export function AiAnalystView() {
                       />
                     ) : null}
                     <div
-                      className={`max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-2 text-xs leading-relaxed ${
+                      className={`max-w-[85%] whitespace-pre-wrap rounded-[10px] px-3 py-2 text-xs leading-relaxed ${
                         message.role === 'user'
                           ? 'bg-primary/15 text-text-primary'
-                          : 'border border-border bg-background/40 text-text-primary'
+                          : 'inset text-text-primary'
                       }`}
                     >
                       {message.content}
@@ -464,7 +475,12 @@ export function AiAnalystView() {
 
             {chatMutation.isPending ? (
               <p className="mb-3 flex items-center gap-2 text-xs text-text-secondary" role="status">
-                <RefreshCw size={13} strokeWidth={1.5} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+                <LoaderCircle
+                  size={13}
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                  className="animate-spin motion-reduce:animate-none"
+                />
                 El modelo local está respondiendo…
               </p>
             ) : null}
@@ -472,14 +488,7 @@ export function AiAnalystView() {
             {chatError ? (
               <div className="mb-3 space-y-2">
                 <ErrorBanner error={chatError} title="No se pudo completar el chat" />
-                {chatPullCommand ? (
-                  <p className="rounded-lg border border-border bg-background/50 p-2.5 text-xs text-text-secondary">
-                    Instala el modelo manualmente con:{' '}
-                    <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-text-primary">
-                      {chatPullCommand}
-                    </code>
-                  </p>
-                ) : null}
+                {chatPullCommand ? <PullCommandNote command={chatPullCommand} /> : null}
               </div>
             ) : null}
 
@@ -505,19 +514,19 @@ export function AiAnalystView() {
                     ? 'Límite de 20 mensajes alcanzado. Limpia la conversación para continuar.'
                     : 'Ej.: ¿Cómo debo interpretar la diferencia entre la matriz y Monte Carlo?'
                 }
-                className="min-h-16 min-w-0 flex-1 resize-y rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary placeholder:text-text-secondary/70 disabled:opacity-60"
+                className="textarea min-h-16 min-w-0 flex-1 resize-y disabled:opacity-60"
               />
               <button
                 type="submit"
                 disabled={chatMutation.isPending || input.trim().length === 0 || atMessageLimit}
-                className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3.5 text-sm font-medium text-background transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn btn-primary shrink-0"
               >
                 <Send size={15} strokeWidth={1.5} aria-hidden="true" />
                 Enviar
               </button>
             </form>
             {lastMeta ? (
-              <p className="mt-2 text-[11px] text-text-secondary">
+              <p className="mt-2 text-xs text-text-muted">
                 Última respuesta: {lastMeta.model} · {formatDuration(lastMeta.durationMs)}
               </p>
             ) : null}

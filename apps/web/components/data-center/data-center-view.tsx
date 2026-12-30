@@ -3,11 +3,21 @@
 import { useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Database, Play, RefreshCw, ShieldCheck } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronUp,
+  Database,
+  ExternalLink,
+  Play,
+  RefreshCw,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import type {
   CreateIngestionRunRequest,
   CreateIngestionRunResponse,
   ProviderCheckResponse,
+  ProviderCompetitionOption,
   ProviderItem,
 } from '@matchmind/shared-types';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -41,6 +51,13 @@ function splitList(value: string): string[] | undefined {
   return items.length > 0 ? items : undefined;
 }
 
+function catalogSeasonSummary(competition: ProviderCompetitionOption): string {
+  const { seasons } = competition;
+  if (seasons.length === 0) return 'Sin temporadas';
+  if (seasons.length === 1) return seasons[0] ?? '';
+  return `${seasons[0]} … ${seasons[seasons.length - 1]} (${seasons.length})`;
+}
+
 function ProviderCard({
   provider,
   onCheck,
@@ -52,17 +69,20 @@ function ProviderCard({
 }) {
   const [open, setOpen] = useState(false);
   const catalog = provider.competitionCatalog ?? [];
-  const totalSourceSeasons = catalog.reduce((sum, competition) => sum + competition.seasons.length, 0);
+  const totalSourceSeasons = catalog.reduce(
+    (sum, competition) => sum + competition.seasons.length,
+    0,
+  );
 
   return (
-    <article className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5">
+    <article className="flex flex-col gap-4 rounded-[14px] border border-border bg-surface p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-medium text-text-primary">{provider.name}</h3>
+            <h3 className="text-sm font-medium leading-snug text-text-primary">{provider.name}</h3>
             <StatusBadge status={provider.decision} />
           </div>
-          <p className="mt-1 text-xs text-text-secondary">
+          <p className="mt-1.5 text-xs text-text-secondary">
             {provider.kind} · {provider.licenseName}
           </p>
         </div>
@@ -70,10 +90,10 @@ function ProviderCard({
           type="button"
           onClick={onCheck}
           disabled={checking}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs text-text-primary transition-colors hover:bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-50"
+          className="btn btn-secondary btn-sm shrink-0"
         >
           <RefreshCw
-            size={13}
+            size={14}
             strokeWidth={1.5}
             aria-hidden="true"
             className={checking ? 'animate-spin motion-reduce:animate-none' : ''}
@@ -82,34 +102,39 @@ function ProviderCard({
         </button>
       </div>
 
-      <p className="text-xs leading-relaxed text-text-secondary">{provider.description}</p>
+      <p className="text-[13px] leading-relaxed text-text-secondary">{provider.description}</p>
 
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
         <div>
-          <dt className="text-text-secondary">Competiciones</dt>
-          <dd className="mt-0.5 text-text-primary">
+          <dt className="text-text-muted">Cobertura</dt>
+          <dd className="mt-0.5 leading-relaxed text-text-primary">
             {catalog.length > 0
-              ? `${formatNumber(catalog.length)} competiciones · ${formatNumber(totalSourceSeasons)} archivos de temporada`
+              ? `${formatNumber(catalog.length)} competiciones · ${formatNumber(totalSourceSeasons)} temporadas`
               : provider.availableCompetitions.join(', ') || '—'}
           </dd>
         </div>
         <div>
-          <dt className="text-text-secondary">Temporadas</dt>
-          <dd className="mt-0.5 text-text-primary">
+          <dt className="text-text-muted">Temporadas</dt>
+          <dd className="mt-0.5 leading-relaxed tabular-nums text-text-primary">
             {provider.seasons.length > 0
               ? `${provider.seasons[0]} … ${provider.seasons[provider.seasons.length - 1]} (${provider.seasons.length})`
               : '—'}
           </dd>
         </div>
         <div>
-          <dt className="text-text-secondary">Uso comercial / ML</dt>
+          <dt className="text-text-muted">Uso comercial / ML</dt>
           <dd className="mt-0.5 text-text-primary">
-            {provider.commercialUseAllowed === null ? '—' : provider.commercialUseAllowed ? 'Sí' : 'No'} /{' '}
+            {provider.commercialUseAllowed === null
+              ? '—'
+              : provider.commercialUseAllowed
+                ? 'Sí'
+                : 'No'}{' '}
+            /{' '}
             {provider.mlTrainingAllowed === null ? '—' : provider.mlTrainingAllowed ? 'Sí' : 'No'}
           </dd>
         </div>
         <div>
-          <dt className="text-text-secondary">Último chequeo</dt>
+          <dt className="text-text-muted">Último chequeo</dt>
           <dd className="mt-0.5 text-text-primary">
             {provider.lastCheckedAt ? formatRelativeOrDate(provider.lastCheckedAt) : 'Sin comprobar'}
           </dd>
@@ -117,32 +142,38 @@ function ProviderCard({
       </dl>
 
       {provider.lastCheckMessage ? (
-        <p className="rounded-lg border border-border bg-background/50 p-2.5 text-xs leading-relaxed text-text-secondary">
+        <p className="rounded-[10px] border border-border bg-background/50 px-3 py-2.5 text-xs leading-relaxed text-text-secondary">
           {provider.lastCheckMessage}
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 text-xs">
         <a
           href={provider.homepageUrl}
           target="_blank"
           rel="noreferrer"
-          className="text-primary hover:underline"
+          className="link inline-flex items-center gap-1.5"
         >
           Sitio del proveedor
+          <ExternalLink size={12} strokeWidth={1.5} aria-hidden="true" />
         </a>
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
-          className="text-text-secondary hover:text-text-primary"
+          className="inline-flex items-center gap-1.5 text-text-secondary transition-colors hover:text-text-primary"
           aria-expanded={open}
         >
-          {open ? 'Ocultar detalle' : 'Campos y notas'}
+          {open ? 'Ocultar detalle' : 'Campos, notas y catálogo'}
+          {open ? (
+            <ChevronUp size={14} strokeWidth={1.5} aria-hidden="true" />
+          ) : (
+            <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" />
+          )}
         </button>
       </div>
 
       {open ? (
-        <div className="space-y-2 border-t border-border pt-3 text-xs text-text-secondary">
+        <div className="space-y-3 border-t border-border pt-4 text-xs leading-relaxed text-text-secondary">
           <p>
             <span className="text-text-primary">Disponibles:</span>{' '}
             {provider.fieldsAvailable.join(', ') || '—'}
@@ -160,13 +191,20 @@ function ProviderCard({
           ) : null}
           {catalog.length > 0 ? (
             <div>
-              <p className="text-text-primary">Catálogo de competiciones:</p>
-              <ul className="mt-1 space-y-0.5">
+              <p className="mb-2 text-text-primary">Catálogo de competiciones</p>
+              <ul className="max-h-64 space-y-1 overflow-y-auto rounded-[10px] border border-border bg-background/50 p-2">
                 {catalog.map((competition) => (
-                  <li key={competition.key}>
-                    {competition.name} · {competition.country ?? 'Sin país'} ·{' '}
-                    {competitionTypeLabel(competition.type)} · {competition.seasons.length} temp. ·{' '}
-                    <span className="font-mono text-[10px]">{competition.key}</span>
+                  <li
+                    key={competition.key}
+                    className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-1.5 py-1.5"
+                  >
+                    <span className="text-text-primary">{competition.name}</span>
+                    <span className="text-text-secondary">
+                      {competition.country ?? 'Sin país'} ·{' '}
+                      {competitionTypeLabel(competition.type)} ·{' '}
+                      {catalogSeasonSummary(competition)} ·{' '}
+                      <span className="font-mono text-[11px]">{competition.key}</span>
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -178,7 +216,7 @@ function ProviderCard({
   );
 }
 
-function RunDetailPanel({ runId }: { runId: string }) {
+function RunDetailPanel({ runId, onClose }: { runId: string; onClose: () => void }) {
   const run = useIngestionRun(runId);
 
   if (run.isLoading) return <LoadingBlock label="Cargando detalle de la importación…" />;
@@ -195,16 +233,24 @@ function RunDetailPanel({ runId }: { runId: string }) {
   const data = run.data;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5 border-t border-border pt-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="font-mono text-sm text-text-primary">{data.id}</p>
-          <p className="mt-1 text-xs text-text-secondary">
-            {data.providerKey} · {data.mode === 'DRY_RUN' ? 'Simulación (dry run)' : 'Importación real'} ·
-            solicitada {formatDateTime(data.requestedAt)}
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-text-primary">Detalle de la ejecución</p>
+          <p className="mt-1 break-all font-mono text-xs text-text-secondary">{data.id}</p>
+          <p className="mt-1 text-xs text-text-muted">
+            {data.providerKey} ·{' '}
+            {data.mode === 'DRY_RUN' ? 'Simulación (dry run)' : 'Importación real'} · solicitada{' '}
+            {formatDateTime(data.requestedAt)}
           </p>
         </div>
-        <StatusBadge status={data.status} />
+        <div className="flex items-center gap-2">
+          <StatusBadge status={data.status} />
+          <button type="button" onClick={onClose} className="btn btn-ghost btn-sm">
+            <X size={14} strokeWidth={1.5} aria-hidden="true" />
+            Cerrar
+          </button>
+        </div>
       </div>
 
       {data.errorMessage ? (
@@ -214,7 +260,7 @@ function RunDetailPanel({ runId }: { runId: string }) {
         />
       ) : null}
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
         {[
           ['Archivos', formatNumber(data.filesProcessed)],
           ['Competiciones', formatNumber(data.competitions)],
@@ -229,8 +275,8 @@ function RunDetailPanel({ runId }: { runId: string }) {
           ['Sin cambios', formatNumber(data.recordsSkipped)],
           ['Fallidos', formatNumber(data.recordsFailed)],
         ].map(([label, value]) => (
-          <div key={label} className="rounded-lg border border-border bg-background/40 p-3">
-            <dt className="text-[11px] text-text-secondary">{label}</dt>
+          <div key={label} className="inset px-3 py-2.5">
+            <dt className="text-xs text-text-muted">{label}</dt>
             <dd className="mt-0.5 text-sm font-medium tabular-nums text-text-primary">{value}</dd>
           </div>
         ))}
@@ -238,16 +284,20 @@ function RunDetailPanel({ runId }: { runId: string }) {
 
       {data.errors.length > 0 ? (
         <div className="space-y-2">
-          <h4 className="text-xs font-medium text-text-primary">Errores registrados</h4>
-          <ul className="space-y-2">
+          <h4 className="text-xs font-medium text-text-primary">
+            Errores e incidencias registradas ({data.errors.length})
+          </h4>
+          <ul className="max-h-72 space-y-2 overflow-y-auto pr-1">
             {data.errors.map((error) => (
-              <li key={error.id} className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-xs">
+              <li key={error.id} className="rounded-[10px] border border-danger/25 bg-danger/8 p-3 text-xs">
                 <p className="font-medium text-text-primary">
                   {error.stage} · {error.code}
                 </p>
                 <p className="mt-1 leading-relaxed text-text-secondary">{error.message}</p>
                 {error.sourceRef ? (
-                  <p className="mt-1 break-all text-text-secondary">{error.sourceRef}</p>
+                  <p className="mt-1 break-all font-mono text-[11px] text-text-muted">
+                    {error.sourceRef}
+                  </p>
                 ) : null}
               </li>
             ))}
@@ -256,9 +306,9 @@ function RunDetailPanel({ runId }: { runId: string }) {
       ) : null}
 
       {data.summary ? (
-        <details className="rounded-lg border border-border bg-background/40 p-3 text-xs">
+        <details className="inset px-3 py-2.5 text-xs">
           <summary className="cursor-pointer text-text-primary">Resumen técnico</summary>
-          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all font-mono text-[11px] text-text-secondary">
+          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all font-mono text-[11px] leading-relaxed text-text-secondary">
             {JSON.stringify(data.summary, null, 2)}
           </pre>
         </details>
@@ -331,8 +381,19 @@ export function DataCenterView() {
     visibleCatalog.length > 0 &&
     visibleCatalog.every((competition) => selectedCompetitionSet.has(competition.key));
 
+  const providerSummary = useMemo(() => {
+    const total = providerList.length;
+    const approved = providerList.filter((provider) => provider.decision === 'APPROVED').length;
+    const review = providerList.filter((provider) => provider.decision === 'NEEDS_REVIEW').length;
+    return { total, approved, review };
+  }, [providerList]);
+
   function selectRun(runId: string) {
     router.replace(`/centro-datos?run=${encodeURIComponent(runId)}`, { scroll: false });
+  }
+
+  function closeRun() {
+    router.replace('/centro-datos', { scroll: false });
   }
 
   function handleProviderChange(key: string) {
@@ -379,6 +440,8 @@ export function DataCenterView() {
   }
 
   function resetToDefaults() {
+    setCompetitionCountry('');
+    setCompetitionType('');
     setSelectedCompetitions(selectedProvider?.defaultCompetitions ?? []);
   }
 
@@ -426,7 +489,7 @@ export function DataCenterView() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Centro de datos"
         description="Proveedores, importaciones trazables, contadores y errores. Las importaciones reales se ejecutan en segundo plano y se persisten en SQLite."
@@ -442,16 +505,34 @@ export function DataCenterView() {
       ) : null}
 
       {providers.data ? (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {providers.data.items.map((provider) => (
-            <ProviderCard
-              key={provider.key}
-              provider={provider}
-              checking={checkMutation.isPending && checkMutation.variables === provider.key}
-              onCheck={() => checkMutation.mutate(provider.key)}
-            />
-          ))}
-        </div>
+        <section aria-labelledby="proveedores-title" className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 id="proveedores-title" className="text-[15px] font-medium text-text-primary">
+                Proveedores de datos
+              </h2>
+              <p className="mt-1 text-[13px] text-text-secondary">
+                {formatNumber(providerSummary.total)} registrados ·{' '}
+                {formatNumber(providerSummary.approved)} aprobados ·{' '}
+                {formatNumber(providerSummary.review)}{' '}
+                {providerSummary.review === 1 ? 'requiere revisión' : 'requieren revisión'}
+              </p>
+            </div>
+            <p className="text-xs text-text-muted">
+              Comprobar un proveedor solo verifica su disponibilidad, no importa datos
+            </p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {providers.data.items.map((provider) => (
+              <ProviderCard
+                key={provider.key}
+                provider={provider}
+                checking={checkMutation.isPending && checkMutation.variables === provider.key}
+                onCheck={() => checkMutation.mutate(provider.key)}
+              />
+            ))}
+          </div>
+        </section>
       ) : null}
 
       {checkMutation.isError ? (
@@ -464,25 +545,25 @@ export function DataCenterView() {
       <div className="grid gap-6 lg:grid-cols-5">
         <Panel
           title="Nueva importación"
-          description="Elige proveedor, país/tipo y competiciones. Usa «Simulación» para validar sin escribir en la base; desmárcala para importar de verdad."
+          description="Elige proveedor, competiciones y temporadas. Valida primero con una simulación antes de escribir en SQLite."
           className="lg:col-span-2"
         >
           <form
-            className="space-y-4"
+            className="space-y-5"
             onSubmit={(event) => {
               event.preventDefault();
               submitImport();
             }}
           >
             <div>
-              <label htmlFor="provider" className="block text-xs font-medium text-text-secondary">
+              <label htmlFor="provider" className="label">
                 Proveedor
               </label>
               <select
                 id="provider"
                 value={providerKey}
                 onChange={(event) => handleProviderChange(event.target.value)}
-                className="mt-1 h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-text-primary"
+                className="select"
               >
                 <option value="">Selecciona un proveedor…</option>
                 {providerList.map((provider) => (
@@ -496,19 +577,17 @@ export function DataCenterView() {
             {hasCatalog ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="block text-xs font-medium text-text-secondary">
-                    Competiciones
-                  </span>
-                  <span className="text-[11px] tabular-nums text-text-secondary">
+                  <span className="label mb-0">Competiciones</span>
+                  <span className="font-mono text-xs tabular-nums text-text-muted">
                     {formatNumber(selectedCompetitionSet.size)} seleccionadas
                   </span>
                 </div>
 
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label
                       htmlFor="import-competition-country"
-                      className="block text-[11px] text-text-secondary"
+                      className="block text-xs text-text-muted"
                     >
                       País
                     </label>
@@ -518,9 +597,9 @@ export function DataCenterView() {
                       onChange={(event) =>
                         applyCatalogFilter(event.target.value, competitionType)
                       }
-                      className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2.5 text-xs text-text-primary"
+                      className="select mt-1"
                     >
-                      <option value="">Todos los países</option>
+                      <option value="">Todos</option>
                       <optgroup label="Países">
                         {catalogCountryGroups.domestic.map((name) => (
                           <option key={name} value={name}>
@@ -542,7 +621,7 @@ export function DataCenterView() {
                   <div>
                     <label
                       htmlFor="import-competition-type"
-                      className="block text-[11px] text-text-secondary"
+                      className="block text-xs text-text-muted"
                     >
                       Tipo
                     </label>
@@ -552,9 +631,9 @@ export function DataCenterView() {
                       onChange={(event) =>
                         applyCatalogFilter(competitionCountry, event.target.value)
                       }
-                      className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2.5 text-xs text-text-primary"
+                      className="select mt-1"
                     >
-                      <option value="">Todos los tipos</option>
+                      <option value="">Todos</option>
                       {COMPETITION_TYPE_OPTIONS.map((option) => (
                         <option key={option.value} value={option.value}>
                           {option.label}
@@ -569,87 +648,71 @@ export function DataCenterView() {
                     type="button"
                     onClick={selectVisibleCompetitions}
                     aria-pressed={allVisibleSelected}
-                    className={`inline-flex h-8 items-center rounded-md border px-2.5 text-[11px] font-medium transition-colors ${
+                    className={`btn btn-sm ${
                       allVisibleSelected
-                        ? 'border-primary/50 bg-primary/10 text-primary'
-                        : 'border-border text-text-primary hover:bg-surface-elevated'
+                        ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15'
+                        : 'btn-secondary'
                     }`}
                   >
-                    {competitionCountry || competitionType
-                      ? 'Todas las visibles'
-                      : 'Todas las competiciones'}
+                    {competitionCountry || competitionType ? 'Todas las visibles' : 'Todas'}
                   </button>
                   <button
                     type="button"
                     onClick={selectTopLeagues}
                     disabled={topLeagueKeys.length === 0}
-                    className="inline-flex h-8 items-center rounded-md border border-border px-2.5 text-[11px] font-medium text-text-primary transition-colors hover:bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-50"
+                    className="btn btn-secondary btn-sm"
                   >
-                    {competitionCountry ? 'Solo la liga' : 'Solo primeras divisiones'}
+                    {competitionCountry ? 'Solo la liga' : 'Primeras divisiones'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={resetToDefaults}
-                    className="inline-flex h-8 items-center rounded-md border border-border px-2.5 text-[11px] text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary"
-                  >
+                  <button type="button" onClick={resetToDefaults} className="btn btn-ghost btn-sm">
                     Por defecto
                   </button>
                 </div>
 
                 {visibleCatalog.length === 0 ? (
-                  <p className="rounded-lg border border-border bg-background/40 p-2.5 text-xs text-text-secondary">
+                  <p className="inset px-3 py-2.5 text-xs text-text-secondary">
                     No hay competiciones con estos filtros.
                   </p>
                 ) : (
-                  <div className="max-h-72 overflow-y-auto rounded-lg border border-border bg-background/40 p-2.5">
-                    <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="max-h-72 overflow-y-auto rounded-[10px] border border-border bg-background/50">
+                    <ul className="divide-y divide-border/70">
                       {visibleCatalog.map((competition) => {
                         const checked = selectedCompetitionSet.has(competition.key);
                         return (
-                          <label
-                            key={competition.key}
-                            className={`flex cursor-pointer items-start gap-2 rounded-md border p-2 text-xs transition-colors ${
-                              checked
-                                ? 'border-primary/50 bg-primary/5'
-                                : 'border-border hover:bg-surface-elevated'
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => toggleCatalogCompetition(competition.key)}
-                              className="mt-0.5 accent-[var(--color-primary)]"
-                            />
-                            <span className="min-w-0">
-                              <span className="block font-medium text-text-primary">
-                                {competition.name}
+                          <li key={competition.key}>
+                            <label
+                              className={`flex cursor-pointer items-start gap-2.5 px-3 py-2.5 text-xs transition-colors ${
+                                checked ? 'bg-surface-elevated/60' : 'hover:bg-surface-elevated/40'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleCatalogCompetition(competition.key)}
+                                className="mt-0.5 size-4 shrink-0 accent-[var(--color-primary)]"
+                              />
+                              <span className="min-w-0">
+                                <span className="block text-[13px] font-medium leading-snug text-text-primary">
+                                  {competition.name}
+                                </span>
+                                <span className="mt-0.5 block leading-relaxed text-text-secondary">
+                                  {competition.country ?? 'Sin país'} ·{' '}
+                                  {competitionTypeLabel(competition.type)} ·{' '}
+                                  {catalogSeasonSummary(competition)} ·{' '}
+                                  <span className="font-mono text-[11px]">{competition.key}</span>
+                                </span>
                               </span>
-                              <span className="block text-[11px] leading-relaxed text-text-secondary">
-                                {competition.country ?? 'Sin país'} ·{' '}
-                                {competitionTypeLabel(competition.type)} ·{' '}
-                                <span className="font-mono">{competition.key}</span> ·{' '}
-                                {competition.seasons.length} temp.
-                              </span>
-                            </span>
-                          </label>
+                            </label>
+                          </li>
                         );
                       })}
-                    </div>
+                    </ul>
                   </div>
                 )}
-
-                <p className="text-[11px] leading-relaxed text-text-secondary">
-                  Se importarán las competiciones marcadas con todas sus temporadas si dejas
-                  vacío el campo de temporadas. Las importaciones grandes pueden tardar varios
-                  minutos.
-                </p>
               </div>
             ) : (
               <div>
-                <label
-                  htmlFor="competitions"
-                  className="block text-xs font-medium text-text-secondary"
-                >
+                <label htmlFor="competitions" className="label">
                   Competiciones (separadas por coma)
                 </label>
                 <input
@@ -660,10 +723,10 @@ export function DataCenterView() {
                   placeholder={
                     selectedProvider?.availableCompetitions.join(', ') ?? 'en.1, es.1'
                   }
-                  className="mt-1 h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-text-primary placeholder:text-text-secondary/70"
+                  className="input"
                 />
                 {selectedProvider ? (
-                  <p className="mt-1 text-[11px] text-text-secondary">
+                  <p className="mt-1.5 text-xs text-text-muted">
                     Disponibles: {selectedProvider.availableCompetitions.join(', ')}
                   </p>
                 ) : null}
@@ -671,8 +734,8 @@ export function DataCenterView() {
             )}
 
             <div>
-              <label htmlFor="seasons" className="block text-xs font-medium text-text-secondary">
-                Temporadas (separadas por coma; vacío = todas las disponibles)
+              <label htmlFor="seasons" className="label">
+                Temporadas
               </label>
               <input
                 id="seasons"
@@ -680,27 +743,69 @@ export function DataCenterView() {
                 value={seasons}
                 onChange={(event) => setSeasons(event.target.value)}
                 placeholder={
-                  selectedProvider
+                  selectedProvider && selectedProvider.seasons.length > 0
                     ? `Vacío = todas (${selectedProvider.seasons[0]} … ${selectedProvider.seasons[selectedProvider.seasons.length - 1]})`
-                    : '2024-25, 2025-26, 2026-27'
+                    : 'Vacío = todas las disponibles'
                 }
-                className="mt-1 h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-text-primary placeholder:text-text-secondary/70"
+                className="input"
               />
+              <p className="mt-1.5 text-xs text-text-muted">
+                Separa varias temporadas con comas. Si lo dejas vacío se importan todas las
+                disponibles de las competiciones marcadas.
+              </p>
             </div>
 
-            <label className="flex items-start gap-2 rounded-lg border border-border bg-background/40 p-3 text-xs text-text-secondary">
-              <input
-                type="checkbox"
-                checked={dryRun}
-                onChange={(event) => setDryRun(event.target.checked)}
-                className="mt-0.5 accent-[var(--color-primary)]"
-              />
-              <span>
-                <span className="block font-medium text-text-primary">Simulación (dry run)</span>
-                Descarga y valida los archivos sin insertar partidos. Desmárcalo para importar de
-                verdad en SQLite.
-              </span>
-            </label>
+            <fieldset>
+              <legend className="label">Modo de ejecución</legend>
+              <div className="grid grid-cols-2 gap-2">
+                <label
+                  className={`flex cursor-pointer items-start gap-2 rounded-[10px] border p-3 transition-colors ${
+                    dryRun
+                      ? 'border-primary/40 bg-primary/8'
+                      : 'border-border hover:bg-surface-elevated/50'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="ingestion-mode"
+                    checked={dryRun}
+                    onChange={() => setDryRun(true)}
+                    className="mt-0.5 size-4 shrink-0 accent-[var(--color-primary)]"
+                  />
+                  <span>
+                    <span className="block text-[13px] font-medium text-text-primary">
+                      Simulación
+                    </span>
+                    <span className="mt-1 block text-xs leading-relaxed text-text-secondary">
+                      Descarga y valida sin escribir en SQLite
+                    </span>
+                  </span>
+                </label>
+                <label
+                  className={`flex cursor-pointer items-start gap-2 rounded-[10px] border p-3 transition-colors ${
+                    !dryRun
+                      ? 'border-primary/40 bg-primary/8'
+                      : 'border-border hover:bg-surface-elevated/50'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="ingestion-mode"
+                    checked={!dryRun}
+                    onChange={() => setDryRun(false)}
+                    className="mt-0.5 size-4 shrink-0 accent-[var(--color-primary)]"
+                  />
+                  <span>
+                    <span className="block text-[13px] font-medium text-text-primary">
+                      Importación real
+                    </span>
+                    <span className="mt-1 block text-xs leading-relaxed text-text-secondary">
+                      Inserta o actualiza registros de forma idempotente
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
 
             {formError ? (
               <ErrorBanner error={new Error(formError)} title="No se pudo lanzar la importación" />
@@ -709,9 +814,9 @@ export function DataCenterView() {
             <button
               type="submit"
               disabled={createRunMutation.isPending}
-              className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3.5 text-sm font-medium text-background transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn btn-primary w-full sm:w-auto"
             >
-              <Play size={15} strokeWidth={1.5} aria-hidden="true" />
+              <Play size={16} strokeWidth={1.5} aria-hidden="true" />
               {createRunMutation.isPending
                 ? 'Lanzando…'
                 : dryRun
@@ -723,7 +828,7 @@ export function DataCenterView() {
 
         <Panel
           title="Historial de importaciones"
-          description="Puedes seleccionar cualquier ejecución para ver sus contadores y errores."
+          description="Selecciona una ejecución para ver sus contadores, incidencias y errores."
           className="lg:col-span-3"
         >
           {runs.isLoading ? <LoadingBlock label="Cargando importaciones…" /> : null}
@@ -742,56 +847,66 @@ export function DataCenterView() {
             />
           ) : null}
           {runs.data && runs.data.items.length > 0 ? (
-            <div className="space-y-3">
+            <div className="space-y-4">
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-border text-text-secondary">
-                      <th className="py-2 pr-3 font-medium">Solicitud</th>
-                      <th className="py-2 pr-3 font-medium">Modo</th>
-                      <th className="py-2 pr-3 font-medium">Estado</th>
-                      <th className="py-2 pr-3 text-right font-medium">Leídos</th>
-                      <th className="py-2 pr-3 text-right font-medium">Insertados</th>
-                      <th className="py-2 pr-3 text-right font-medium">Duración</th>
+                  <thead className="table-head">
+                    <tr>
+                      <th>Solicitud</th>
+                      <th>Proveedor</th>
+                      <th>Modo</th>
+                      <th>Estado</th>
+                      <th className="text-right">Leídos</th>
+                      <th className="text-right">Insertados</th>
+                      <th className="text-right">Duración</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
-                    {runs.data.items.map((run) => (
-                      <tr
-                        key={run.id}
-                        className={
-                          selectedRunId === run.id ? 'bg-surface-elevated/60' : 'hover:bg-surface-elevated/30'
-                        }
-                      >
-                        <td className="py-2 pr-3">
-                          <button
-                            type="button"
-                            onClick={() => selectRun(run.id)}
-                            className="text-left text-text-primary hover:text-primary"
-                          >
-                            {formatDateTime(run.requestedAt)}
-                            <span className="block font-mono text-[10px] text-text-secondary">
-                              {run.id.slice(0, 16)}…
-                            </span>
-                          </button>
-                        </td>
-                        <td className="py-2 pr-3">
-                          <StatusBadge status={run.mode} />
-                        </td>
-                        <td className="py-2 pr-3">
-                          <StatusBadge status={run.status} />
-                        </td>
-                        <td className="py-2 pr-3 text-right tabular-nums text-text-primary">
-                          {formatNumber(run.matchesRead)}
-                        </td>
-                        <td className="py-2 pr-3 text-right tabular-nums text-text-primary">
-                          {formatNumber(run.recordsInserted)}
-                        </td>
-                        <td className="py-2 pr-3 text-right tabular-nums text-text-secondary">
-                          {formatDuration(run.durationMs)}
-                        </td>
-                      </tr>
-                    ))}
+                  <tbody>
+                    {runs.data.items.map((run) => {
+                      const active = selectedRunId === run.id;
+                      return (
+                        <tr
+                          key={run.id}
+                          className={`border-b border-border/70 transition-colors last:border-0 ${
+                            active ? 'bg-surface-elevated' : 'hover:bg-surface-elevated/40'
+                          }`}
+                        >
+                          <td className="table-cell">
+                            <button
+                              type="button"
+                              onClick={() => selectRun(run.id)}
+                              aria-current={active ? 'true' : undefined}
+                              className="text-left text-text-primary hover:text-primary"
+                            >
+                              <span className="block whitespace-nowrap">
+                                {formatDateTime(run.requestedAt)}
+                              </span>
+                              <span className="mt-0.5 block font-mono text-[11px] text-text-muted">
+                                {run.id.slice(0, 16)}…
+                              </span>
+                            </button>
+                          </td>
+                          <td className="table-cell font-mono text-[11px] text-text-secondary">
+                            {run.providerKey}
+                          </td>
+                          <td className="table-cell">
+                            <StatusBadge status={run.mode} />
+                          </td>
+                          <td className="table-cell">
+                            <StatusBadge status={run.status} />
+                          </td>
+                          <td className="table-cell text-right tabular-nums text-text-primary">
+                            {formatNumber(run.matchesRead)}
+                          </td>
+                          <td className="table-cell text-right tabular-nums text-text-primary">
+                            {formatNumber(run.recordsInserted)}
+                          </td>
+                          <td className="table-cell text-right tabular-nums text-text-secondary">
+                            {formatDuration(run.durationMs)}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -803,31 +918,20 @@ export function DataCenterView() {
               />
             </div>
           ) : null}
+
+          {selectedRunId ? (
+            <div className="mt-5">
+              <RunDetailPanel runId={selectedRunId} onClose={closeRun} />
+            </div>
+          ) : null}
         </Panel>
       </div>
 
-      {selectedRunId ? (
-        <Panel
-          title="Detalle de la importación"
-          description="Trazabilidad completa de la ejecución seleccionada."
-          actions={
-            <button
-              type="button"
-              onClick={() => router.replace('/centro-datos', { scroll: false })}
-              className="text-xs text-text-secondary hover:text-text-primary"
-            >
-              Cerrar detalle
-            </button>
-          }
-        >
-          <RunDetailPanel runId={selectedRunId} />
-        </Panel>
-      ) : null}
-
       <InfoNote>
-        <ShieldCheck size={13} strokeWidth={1.5} aria-hidden="true" className="mr-1 inline" />
-        MatchMind solo usa proveedores aprobados y registra cada importación con su fuente, licencia y
-        contadores. Una importación repetida es idempotente: los registros ya existentes no se duplican.
+        <ShieldCheck size={14} strokeWidth={1.5} aria-hidden="true" className="mr-1.5 inline" />
+        MatchMind solo usa proveedores registrados con su fuente, licencia y decisión de uso, y
+        guarda cada importación con sus contadores. Una importación repetida es idempotente: los
+        registros ya existentes no se duplican.
       </InfoNote>
     </div>
   );

@@ -7,48 +7,53 @@ import { Search, Shield, Users } from 'lucide-react';
 import type { FormMatch, TeamFormSummary } from '@matchmind/shared-types';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
+import { Pagination } from '@/components/ui/pagination';
 import { Panel } from '@/components/ui/panel';
 import { ErrorBanner, FormChip, LoadingBlock } from '@/components/ui/states';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { useTeam, useTeams } from '@/lib/queries';
 import { formatDateTime, formatDecimal, formatNumber } from '@/lib/format';
 
 function TeamFormPanel({ form, label }: { form: TeamFormSummary; label: string }) {
   return (
-    <div className="rounded-lg border border-border bg-background/40 p-4">
+    <div className="inset p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="text-[11px] text-text-secondary">{label}</p>
+          <p className="text-xs text-text-muted">{label}</p>
           <p className="mt-0.5 text-sm font-medium text-text-primary">
             {form.wins}G · {form.draws}E · {form.losses}P
           </p>
         </div>
-        <div className="flex gap-1">
+        <div
+          className="flex max-w-full flex-wrap gap-1"
+          aria-label={`${form.wins} victorias, ${form.draws} empates, ${form.losses} derrotas`}
+        >
           {form.matches.map((match) => (
             <FormChip key={match.fixtureId} result={match.result} />
           ))}
         </div>
       </div>
-      <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
+      <dl className="mt-4 grid grid-cols-3 gap-2 text-xs">
         <div>
           <dt className="text-text-secondary">Goles a favor</dt>
-          <dd className="mt-0.5 font-medium tabular-nums text-text-primary">
+          <dd className="mt-1 font-mono text-sm font-medium tabular-nums text-text-primary">
             {formatDecimal(form.avgGoalsFor, 2)}
           </dd>
         </div>
         <div>
           <dt className="text-text-secondary">En contra</dt>
-          <dd className="mt-0.5 font-medium tabular-nums text-text-primary">
+          <dd className="mt-1 font-mono text-sm font-medium tabular-nums text-text-primary">
             {formatDecimal(form.avgGoalsAgainst, 2)}
           </dd>
         </div>
         <div>
           <dt className="text-text-secondary">Puntos/partido</dt>
-          <dd className="mt-0.5 font-medium tabular-nums text-text-primary">
+          <dd className="mt-1 font-mono text-sm font-medium tabular-nums text-text-primary">
             {formatDecimal(form.pointsPerMatch, 2)}
           </dd>
         </div>
       </dl>
-      <p className="mt-2 text-[11px] text-text-secondary">
+      <p className="mt-3 text-xs text-text-muted">
         Muestra: {form.sampleSize} de {form.windowSize} partidos previos
       </p>
       {form.matches.length > 0 ? (
@@ -59,12 +64,12 @@ function TeamFormPanel({ form, label }: { form: TeamFormSummary; label: string }
                 <FormChip result={match.result} />
                 <Link
                   href={`/partidos?fixture=${match.fixtureId}`}
-                  className="truncate text-text-primary hover:text-primary"
+                  className="truncate text-text-primary transition-colors hover:text-primary"
                 >
                   {match.venue === 'home' ? 'vs' : '@'} {match.opponentName}
                 </Link>
               </span>
-              <span className="shrink-0 tabular-nums text-text-secondary">
+              <span className="shrink-0 font-mono tabular-nums text-text-secondary">
                 {match.homeScore}–{match.awayScore}
               </span>
             </li>
@@ -107,19 +112,16 @@ function TeamDetailPanel({ teamId }: { teamId: string }) {
     <div className="space-y-6">
       <Panel>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <p className="text-xs text-text-secondary">{data.country ?? 'Sin país'}</p>
-            <h2 className="mt-1 text-xl font-semibold tracking-tight text-text-primary">
+            <h2 className="mt-1 text-xl font-medium tracking-[-0.01em] text-text-primary sm:text-2xl">
               {data.name}
             </h2>
-            <p className="mt-1 text-xs text-text-secondary">
+            <p className="mt-1.5 text-xs text-text-secondary">
               {formatNumber(data.fixturesCount)} partidos registrados en la base local
             </p>
           </div>
-          <Link
-            href={`/explorador`}
-            className="text-xs text-primary hover:underline"
-          >
+          <Link href="/explorador" className="btn btn-secondary btn-sm shrink-0">
             Ver calendario
           </Link>
         </div>
@@ -132,32 +134,40 @@ function TeamDetailPanel({ teamId }: { teamId: string }) {
 
       <Panel title="Partidos recientes" description="Últimos encuentros registrados para este equipo.">
         {data.recentFixtures.length === 0 ? (
-          <p className="text-xs text-text-secondary">Sin partidos registrados.</p>
+          <EmptyState
+            compact
+            icon={Shield}
+            title="Sin partidos registrados"
+            description="Este equipo todavía no tiene encuentros asociados en la base local."
+          />
         ) : (
           <ul className="divide-y divide-border">
             {data.recentFixtures.map((fixture) => (
               <li key={fixture.id}>
                 <Link
                   href={`/partidos?fixture=${fixture.id}`}
-                  className="-mx-2 flex flex-wrap items-center justify-between gap-2 rounded-md px-2 py-2.5 text-xs transition-colors hover:bg-surface-elevated"
+                  className="-mx-2 flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-2 py-3 text-xs transition-colors hover:bg-surface-elevated"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-sm text-text-primary">
-                      {fixture.homeTeam.name} vs {fixture.awayTeam.name}
+                    <span className="block truncate text-sm font-medium text-text-primary">
+                      {fixture.homeTeam.name} <span className="font-normal text-text-muted">vs</span>{' '}
+                      {fixture.awayTeam.name}
                     </span>
-                    <span className="mt-0.5 block text-text-secondary">
+                    <span className="mt-1 block text-text-secondary">
                       {fixture.competition.name} · {fixture.season.label} ·{' '}
                       {formatDateTime(fixture.scheduledAt)}
                     </span>
                   </span>
-                  <span className="shrink-0 tabular-nums text-text-primary">
+                  <span className="flex shrink-0 items-center gap-2">
                     {fixture.status === 'FINISHED' &&
                     fixture.homeScore !== null &&
-                    fixture.awayScore !== null
-                      ? `${fixture.homeScore} – ${fixture.awayScore}`
-                      : fixture.status === 'SCHEDULED'
-                        ? 'Programado'
-                        : '—'}
+                    fixture.awayScore !== null ? (
+                      <span className="font-mono text-sm font-medium tabular-nums text-text-primary">
+                        {fixture.homeScore}–{fixture.awayScore}
+                      </span>
+                    ) : (
+                      <StatusBadge status={fixture.status} />
+                    )}
                   </span>
                 </Link>
               </li>
@@ -183,107 +193,101 @@ export function TeamsView() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Equipos"
-        description="Team Intelligence: forma reciente como local y visitante, goles a favor y en contra, puntos por partido y últimos encuentros."
+        description="Forma reciente como local y visitante, goles a favor y en contra, puntos por partido y últimos encuentros."
       />
 
-      <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
-        <Panel title="Equipos importados">
-          <form
-            className="mb-3 flex gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setSearch(searchInput.trim());
-              setPage(1);
-            }}
-          >
-            <input
-              type="search"
-              value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="Buscar equipo…"
-              aria-label="Buscar equipo"
-              className="h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-2.5 text-sm text-text-primary placeholder:text-text-secondary/70"
-            />
-            <button
-              type="submit"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border text-text-primary transition-colors hover:bg-surface-elevated"
-              aria-label="Buscar"
+      <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <div className={`min-w-0 ${selectedId ? 'order-last lg:order-none' : ''}`}>
+          <Panel title="Equipos importados" compact>
+            <form
+              className="mb-3 flex gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setSearch(searchInput.trim());
+                setPage(1);
+              }}
             >
-              <Search size={15} strokeWidth={1.5} aria-hidden="true" />
-            </button>
-          </form>
-
-          {teams.isLoading ? <LoadingBlock label="Cargando equipos…" /> : null}
-          {teams.isError ? (
-            <ErrorBanner
-              error={teams.error}
-              onRetry={() => void teams.refetch()}
-              title="No se pudieron cargar los equipos"
-            />
-          ) : null}
-          {teams.data && teams.data.items.length === 0 ? (
-            <EmptyState
-              compact
-              icon={Users}
-              title="Sin equipos"
-              description="Importa datos desde el Centro de datos para poblar los equipos."
-            />
-          ) : null}
-          {teams.data && teams.data.items.length > 0 ? (
-            <div className="space-y-2">
-              <ul className="max-h-[520px] space-y-1 overflow-y-auto pr-1">
-                {teams.data.items.map((team) => {
-                  const active = selectedId === team.id;
-                  return (
-                    <li key={team.id}>
-                      <button
-                        type="button"
-                        onClick={() => selectTeam(team.id)}
-                        aria-current={active ? 'true' : undefined}
-                        className={`w-full rounded-md border p-2.5 text-left text-xs transition-colors ${
-                          active
-                            ? 'border-primary/50 bg-primary/5'
-                            : 'border-transparent hover:bg-surface-elevated'
-                        }`}
-                      >
-                        <span className="block font-medium text-text-primary">{team.name}</span>
-                        <span className="mt-0.5 block text-text-secondary">
-                          {team.country ?? 'Sin país'} · {formatNumber(team.fixturesCount ?? 0)} partidos
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              <div className="flex items-center justify-between gap-2 pt-1 text-xs text-text-secondary">
-                <button
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => setPage((value) => Math.max(1, value - 1))}
-                  className="rounded border border-border px-2 py-1 text-text-primary disabled:opacity-40"
-                >
-                  Anterior
-                </button>
-                <span className="tabular-nums">
-                  {teams.data.page}/{Math.max(1, Math.ceil(teams.data.total / teams.data.pageSize))}
-                </span>
-                <button
-                  type="button"
-                  disabled={teams.data.page * teams.data.pageSize >= teams.data.total}
-                  onClick={() => setPage((value) => value + 1)}
-                  className="rounded border border-border px-2 py-1 text-text-primary disabled:opacity-40"
-                >
-                  Siguiente
-                </button>
+              <div className="relative min-w-0 flex-1">
+                <Search
+                  size={15}
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
+                />
+                <input
+                  type="search"
+                  value={searchInput}
+                  onChange={(event) => setSearchInput(event.target.value)}
+                  placeholder="Buscar equipo…"
+                  aria-label="Buscar equipo"
+                  className="input pl-9"
+                />
               </div>
-            </div>
-          ) : null}
-        </Panel>
+              <button type="submit" className="btn btn-secondary shrink-0">
+                Buscar
+              </button>
+            </form>
 
-        <div className="min-w-0">
+            {teams.isLoading ? <LoadingBlock label="Cargando equipos…" /> : null}
+            {teams.isError ? (
+              <ErrorBanner
+                error={teams.error}
+                onRetry={() => void teams.refetch()}
+                title="No se pudieron cargar los equipos"
+              />
+            ) : null}
+            {teams.data && teams.data.items.length === 0 ? (
+              <EmptyState
+                compact
+                icon={Users}
+                title="Sin equipos"
+                description="Importa datos desde el Centro de datos para poblar los equipos."
+              />
+            ) : null}
+            {teams.data && teams.data.items.length > 0 ? (
+              <div className="space-y-3">
+                <ul className="max-h-[520px] space-y-1 overflow-y-auto pr-1">
+                  {teams.data.items.map((team) => {
+                    const active = selectedId === team.id;
+                    return (
+                      <li key={team.id}>
+                        <button
+                          type="button"
+                          onClick={() => selectTeam(team.id)}
+                          aria-current={active ? 'true' : undefined}
+                          className={`w-full rounded-[10px] border p-2.5 text-left text-xs transition-colors ${
+                            active
+                              ? 'border-primary/40 bg-primary/8'
+                              : 'border-transparent hover:bg-surface-elevated'
+                          }`}
+                        >
+                          <span className="block text-[13px] font-medium text-text-primary">
+                            {team.name}
+                          </span>
+                          <span className="mt-1 block text-text-secondary">
+                            {team.country ?? 'Sin país'} · {formatNumber(team.fixturesCount ?? 0)}{' '}
+                            partidos
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <Pagination
+                  page={teams.data.page}
+                  pageSize={teams.data.pageSize}
+                  total={teams.data.total}
+                  onPageChange={setPage}
+                />
+              </div>
+            ) : null}
+          </Panel>
+        </div>
+
+        <div className={`min-w-0 ${selectedId ? 'order-first lg:order-none' : ''}`}>
           {selectedId ? (
             <TeamDetailPanel key={selectedId} teamId={selectedId} />
           ) : (

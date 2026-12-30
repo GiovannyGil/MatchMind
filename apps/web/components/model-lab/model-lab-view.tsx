@@ -95,11 +95,11 @@ function EvaluationDetail({ evaluation }: { evaluation: EvaluationRunItem }) {
       <div className="overflow-x-auto">
         <table className="w-full max-w-xl text-left text-sm">
           <thead>
-            <tr className="border-b border-border text-xs text-text-secondary">
-              <th className="py-2 pr-3 font-medium">Métrica</th>
-              <th className="py-2 pr-3 text-right font-medium">Modelo</th>
-              <th className="py-2 pr-3 text-right font-medium">Baseline (frecuencia base)</th>
-              <th className="py-2 pr-3 text-right font-medium">Diferencia</th>
+            <tr className="border-b border-border text-xs text-text-muted">
+              <th className="py-2 pr-3 font-normal">Métrica</th>
+              <th className="py-2 pr-3 text-right font-normal">Modelo</th>
+              <th className="py-2 pr-3 text-right font-normal">Baseline (frecuencia base)</th>
+              <th className="py-2 pr-3 text-right font-normal">Diferencia</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -136,7 +136,7 @@ function EvaluationDetail({ evaluation }: { evaluation: EvaluationRunItem }) {
           </tbody>
         </table>
       </div>
-      <p className="text-[11px] leading-relaxed text-text-secondary">
+      <p className="text-xs leading-relaxed text-text-secondary">
         En Brier score y log loss, valores más bajos son mejores; en accuracy, valores más altos son
         mejores. El baseline predice siempre las frecuencias históricas de victoria local, empate y
         victoria visitante sin mirar el partido.
@@ -149,7 +149,7 @@ function EvaluationDetail({ evaluation }: { evaluation: EvaluationRunItem }) {
             Curva de calibración
           </h3>
           <CalibrationChart data={metrics.calibration} height={280} />
-          <p className="mt-2 text-[11px] leading-relaxed text-text-secondary">
+          <p className="mt-2 text-xs leading-relaxed text-text-secondary">
             Agrupa las predicciones por confianza en el resultado elegido (cubos de 0.1) y compara la
             confianza media pronosticada con la frecuencia observada real.
           </p>
@@ -161,11 +161,11 @@ function EvaluationDetail({ evaluation }: { evaluation: EvaluationRunItem }) {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-border text-text-secondary">
-                    <th className="py-1.5 pr-3 font-medium">Cubo</th>
-                    <th className="py-1.5 pr-3 text-right font-medium">Casos</th>
-                    <th className="py-1.5 pr-3 text-right font-medium">Predicho</th>
-                    <th className="py-1.5 text-right font-medium">Observado</th>
+                  <tr className="border-b border-border text-text-muted">
+                    <th className="py-1.5 pr-3 font-normal">Cubo</th>
+                    <th className="py-1.5 pr-3 text-right font-normal">Casos</th>
+                    <th className="py-1.5 pr-3 text-right font-normal">Predicho</th>
+                    <th className="py-1.5 text-right font-normal">Observado</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -194,12 +194,12 @@ function EvaluationDetail({ evaluation }: { evaluation: EvaluationRunItem }) {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-border text-text-secondary">
-                      <th className="py-1.5 pr-3 font-medium">Temporada</th>
-                      <th className="py-1.5 pr-3 text-right font-medium">N</th>
-                      <th className="py-1.5 pr-3 text-right font-medium">Brier</th>
-                      <th className="py-1.5 pr-3 text-right font-medium">Log loss</th>
-                      <th className="py-1.5 text-right font-medium">Acierto</th>
+                    <tr className="border-b border-border text-text-muted">
+                      <th className="py-1.5 pr-3 font-normal">Temporada</th>
+                      <th className="py-1.5 pr-3 text-right font-normal">N</th>
+                      <th className="py-1.5 pr-3 text-right font-normal">Brier</th>
+                      <th className="py-1.5 pr-3 text-right font-normal">Log loss</th>
+                      <th className="py-1.5 text-right font-normal">Acierto</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -229,7 +229,7 @@ function EvaluationDetail({ evaluation }: { evaluation: EvaluationRunItem }) {
       </div>
 
       {evaluation.parameters ? (
-        <details className="rounded-lg border border-border bg-background/40 p-3 text-xs">
+        <details className="inset p-3 text-xs">
           <summary className="cursor-pointer text-text-primary">Parámetros del backtest</summary>
           <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all font-mono text-[11px] text-text-secondary">
             {JSON.stringify(evaluation.parameters, null, 2)}
@@ -242,7 +242,7 @@ function EvaluationDetail({ evaluation }: { evaluation: EvaluationRunItem }) {
 
 function ModelVersionCard({ model }: { model: ModelVersionItem }) {
   return (
-    <article className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4">
+    <article className="flex flex-col gap-2 rounded-[12px] border border-border bg-background/50 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-medium text-text-primary">{model.label}</h3>
         <ToneBadge tone="neutral">
@@ -296,7 +296,7 @@ export function ModelLabView() {
     evaluationItems.find((item) => item.id === selectedEvaluationId) ?? evaluationItems[0] ?? null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Laboratorio de modelos"
         description="Versiones de modelo registradas, backtesting walk-forward y evaluación temporal con métricas reales. No hay métricas simuladas en esta pantalla."
@@ -349,7 +349,7 @@ export function ModelLabView() {
             title="Sin evaluaciones guardadas"
             description="Ejecuta un backtest walk-forward desde la terminal con la API activa y datos importados suficientes. El resultado se subirá y aparecerá aquí con sus métricas, calibración y segmentos."
             action={
-              <div className="flex items-start gap-2 rounded-lg border border-border bg-background/50 p-3 text-xs">
+              <div className="flex items-start gap-2 rounded-[10px] border border-border bg-background/50 p-3 text-left text-xs">
                 <Terminal size={14} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0 text-text-secondary" />
                 <div className="space-y-1">
                   <p className="text-text-primary">Backtest de ejemplo (desde la raíz del repo):</p>
@@ -369,8 +369,8 @@ export function ModelLabView() {
 
         {evaluationItems.length > 0 ? (
           <div className="grid gap-6 xl:grid-cols-[260px_1fr]">
-            <div className="space-y-1">
-              <p className="mb-2 text-[11px] text-text-secondary">Evaluaciones guardadas</p>
+            <div className="min-w-0 space-y-1">
+              <p className="mb-2 text-xs text-text-secondary">Evaluaciones guardadas</p>
               <ul className="space-y-1">
                 {evaluationItems.map((item) => {
                   const active = selectedEvaluation?.id === item.id;
@@ -380,17 +380,19 @@ export function ModelLabView() {
                         type="button"
                         onClick={() => setSelectedEvaluationId(item.id)}
                         aria-current={active ? 'true' : undefined}
-                        className={`w-full rounded-md border p-2.5 text-left text-xs transition-colors ${
+                        className={`w-full rounded-[10px] border p-2.5 text-left text-xs transition-colors ${
                           active
-                            ? 'border-primary/50 bg-primary/5'
+                            ? 'border-primary/40 bg-primary/8'
                             : 'border-transparent hover:bg-surface-elevated'
                         }`}
                       >
-                        <span className="block font-medium text-text-primary">{item.name}</span>
-                        <span className="mt-0.5 block text-text-secondary">
+                        <span className="block text-[13px] font-medium leading-snug text-text-primary">
+                          {item.name}
+                        </span>
+                        <span className="mt-1 block text-text-secondary">
                           {item.modelName} v{item.modelVersion}
                         </span>
-                        <span className="mt-0.5 block text-text-secondary">
+                        <span className="mt-1 block text-text-secondary">
                           {formatDate(item.createdAt)} · {formatNumber(item.sampleSize)} casos
                         </span>
                       </button>

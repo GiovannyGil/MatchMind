@@ -1,6 +1,7 @@
 'use client';
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { formatNumber } from '@/lib/format';
 
 interface PaginationProps {
   page: number;
@@ -15,33 +16,36 @@ export function Pagination({ page, pageSize, total, onPageChange }: PaginationPr
   const to = Math.min(total, page * pageSize);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-text-secondary">
-      <p className="tabular-nums">
-        Mostrando {from}–{to} de {total}
+    <nav
+      aria-label="Paginación"
+      className="flex flex-wrap items-center justify-between gap-3 text-xs text-text-secondary"
+    >
+      <p className="tabular-nums" aria-live="polite">
+        {from}–{to} de {formatNumber(total)}
       </p>
       <div className="flex items-center gap-2">
         <button
           type="button"
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
-          className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2.5 text-text-primary transition-colors hover:bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-40"
+          className="btn btn-secondary btn-sm"
         >
           <ChevronLeft size={14} strokeWidth={1.5} aria-hidden="true" />
           Anterior
         </button>
-        <span className="tabular-nums">
-          {page} / {totalPages}
+        <span className="min-w-12 text-center tabular-nums text-text-secondary">
+          {page} / {formatNumber(totalPages)}
         </span>
         <button
           type="button"
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
-          className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2.5 text-text-primary transition-colors hover:bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-40"
+          className="btn btn-secondary btn-sm"
         >
           Siguiente
           <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" />
         </button>
       </div>
-    </div>
+    </nav>
   );
 }

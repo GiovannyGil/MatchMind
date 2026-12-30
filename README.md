@@ -2110,6 +2110,7 @@ El agente debe mantener esta lista actualizada con `[x]` únicamente cuando exis
 - [x] Importación idempotente (segunda ejecución de `en.1`: 0 insertados, 0 actualizados, 4.622 omitidos; reimportación completa: solo se insertaron las competiciones/temporadas/equipos/partidos nuevos, sin duplicar los existentes).
 - [x] Incidencias controladas y visibles: 226 en la importación completa (24 partidos duplicados, 162 no disputados, 14 con equipos `N.N.` en copas CONMEBOL y 26 colisiones de alias de equipo); ninguna importación fallida ni parse error.
 - [x] Historial de ejecuciones y errores visible (Centro de datos, detalle por ejecución).
+- [x] Proveedores complementarios de temporadas recientes: ESPN Public Scoreboard (`espn_public`, `NEEDS_REVIEW`, 19 competiciones/29 temporadas, 6.783 partidos) y BrazilianFootball/Data (`brazilianfootball_data`, `APPROVED` CC BY 4.0, Copa do Brasil 2024/2026, 277 partidos); total actual 210 temporadas, 1.824 equipos y 62.821 partidos.
 
 ### Analytics
 - [x] Features temporales sin data leakage (solo partidos finalizados con fecha estrictamente anterior al corte).
@@ -2136,14 +2137,14 @@ El agente debe mantener esta lista actualizada con `[x]` únicamente cuando exis
 ### Validación final
 - [x] Flujo completo probado de extremo a extremo con datos reales y navegador (importar → persistir → validar → analizar → guardar → explicar → visualizar; incluye modo offline de Ollama).
 - [x] Build, lint y typecheck aprobados (`pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`: 43 pruebas API en 8 archivos; `pnpm --filter @matchmind/api test:e2e`: 2 pruebas).
-- [x] Pytest, Ruff y MyPy aprobados (35 pruebas, Ruff sin hallazgos, MyPy strict sin errores en 28 archivos).
+- [x] Pytest, Ruff y MyPy aprobados (45 pruebas, Ruff sin hallazgos, MyPy strict sin errores en 37 archivos).
 - [x] Explorador y Centro de datos verificados en navegador con datos reales (filtros por país/tipo, selección múltiple, «Solo la liga», temporadas filtradas y selector de catálogo); análisis real ejecutado sobre LaLiga y CONMEBOL Libertadores.
 - [x] README actualizado con comandos reales.
 - [x] Limitaciones y cobertura de datos documentadas.
 
 ## 28.1. Entrega actual: operación local verificada
 
-Fecha de verificación: 2026-12-29.
+Fecha de verificación: 2026-12-30.
 
 ### Ampliación de cobertura (29 competiciones)
 
@@ -2163,7 +2164,16 @@ La fuente son los archivos públicos JSON y Football.TXT de la organización Ope
 
 Totales verificados en SQLite tras importar el catálogo completo (ejecución `FULL` final `ing_716f2ddf-82b6-4f21-a5d6-b22174d93247`): 29 competiciones, 179 temporadas, 1.210 equipos, 55.761 partidos (52.273 finalizados y 3.488 programados) y 179 snapshots originales. Los equipos nuevos de esta ampliación se insertaron de forma idempotente (2.221 registros nuevos: 4 competiciones, 5 temporadas, 43 equipos y 2.169 partidos; el resto se omitió sin duplicar). La UI permite filtrar por país (los siete países y los organismos UEFA/CONMEBOL), por tipo (Liga/Copa/Internacional), seleccionar competiciones concretas y aplicar «Solo la liga» (primera división del país seleccionado). El endpoint `GET /api/v1/seasons` acepta `competitionId`, `competitionIds`, `country` y `type`, y `GET /api/v1/fixtures` acepta `competitionIds`, `country` y `type` además de los filtros existentes.
 
-**Huecos conocidos de la fuente (no inventados):** no hay Copa Colombia ni Copa MX en los repositorios revisados; no hay FA Cup, EFL Cup, Coppa Italia ni Copa del Rey 2025-26; no hay Europa League ni Conference League 2025-26; Copa do Brasil solo está para 2023 y 2025; Copa Argentina solo para 2023; National League solo tiene partidos parseables en 2024-25 y 2025-26 (los archivos anteriores están vacíos en la fuente); Serie C solo está disponible para 2024-25; las ligas de Inglaterra/España/Italia tienen huecos de temporadas (ver tabla); no existe fuente de baseline ML real, por lo que esa casilla sigue sin marcar. Los archivos `openfootball/copa-libertadores` (archivo legado) y `openfootball/copa-sudamericana` (contiene datos de Bélgica) no se usaron; las copas CONMEBOL se toman de `openfootball/south-america`. En Football.TXT la hora se conserva como UTC sin conversión y los penales no se cuentan como goles (se prefiere el marcador de 90 minutos entre paréntesis); los partidos cancelados/aplazados/abandonados y las líneas `N.N.` sin equipos se omiten como incidencias controladas.
+### Ampliación de temporadas recientes (proveedores complementarios)
+
+Para cubrir temporadas recientes ausentes del catálogo OpenFootball sin duplicar partidos ya importados se añadieron dos proveedores complementarios que solo atacan temporadas no presentes en OpenFootball:
+
+- **ESPN Public Scoreboard (`espn_public`, `NEEDS_REVIEW`)**: 19 competiciones, 29 temporadas, 43 consultas/archivos JSON; importación real `ing_bec94270-e6e0-4728-ab1f-2a36476ca41d` con 6.802 partidos leídos (5.083 finalizados, 1.700 programados), 6.783 partidos insertados, 226 registros omitidos y 19 incidencias `MATCH_POSTPONED`. Cubre `en.3`, `en.4`, `en.5`, `en.fa.cup`, `en.efl.cup`, `es.2`, `es.cup`, `it.2`, `it.cup`, `mx.1`, `mx.2`, `br.2`, `ar.1`, `ar.cup`, `co.1`, `uefa.cl`, `uefa.el`, `uefa.conf` y `copa.s`. Es un endpoint público no oficial; su licencia/condiciones siguen pendientes de revisión (`commercialUseAllowed=false`, `mlTrainingAllowed=false`, `redistributionAllowed=false`).
+- **BrazilianFootball/Data (`brazilianfootball_data`, `APPROVED`, CC BY 4.0 con atribución)**: Copa do Brasil 2024 y 2026 (temporadas ausentes en OpenFootball; 2025 ya existía y no se toca); importación real `ing_690ffbb4-730b-4aa0-8c19-48842cea2d2e` con 2 archivos, 282 partidos leídos (277 finalizados), 277 partidos insertados, 58 registros omitidos y 5 incidencias `TEAM_ALIAS_COLLISION`. Atribución obligatoria: BrazilianFootball/Data (`https://github.com/BrazilianFootball/Data`).
+
+Totales verificados en SQLite tras ambas ejecuciones: **29 competiciones, 210 temporadas, 1.824 equipos, 62.821 partidos (57.633 finalizados y 5.188 programados), 224 archivos crudos y 13 ejecuciones de importación** (sin duplicar competiciones: las filas existentes se reutilizan por `external_id`). Los archivos ESPN se guardan bajo `data/raw/espn_public/` y los de BrazilianFootball bajo `data/raw/brazilianfootball_data/`.
+
+**Huecos conocidos de la fuente (no inventados):** no hay Copa Colombia ni Copa MX en los repositorios revisados; las temporadas 2025-26 de FA Cup, EFL Cup, Coppa Italia, Copa del Rey, Europa League y Conference League y las ligas inglesas/españolas/italianas de 2026-27 se cubren ahora con ESPN salvo los casos sin datos en el marcador público; `it.3a`/`it.3b`/`it.3c` no tienen fuente reciente localizada (solo 2024-25 en OpenFootball); las ligas de Inglaterra/España/Italia en OpenFootball conservan su corte de resultados de 2026-27 (~2026-09-20) porque las temporadas existentes no se reescriben con proveedores complementarios; Copa Argentina solo tiene 2023 en OpenFootball (2024-2026 vienen de ESPN); Copa do Brasil combina OpenFootball (2023, 2025) y BrazilianFootball/Data (2024, 2026); no existe fuente de baseline ML real, por lo que esa casilla sigue sin marcar. Los archivos `openfootball/copa-libertadores` (archivo legado) y `openfootball/copa-sudamericana` (contiene datos de Bélgica) no se usaron; las copas CONMEBOL se toman de `openfootball/south-america`. En Football.TXT la hora se conserva como UTC sin conversión y los penales no se cuentan como goles (se prefiere el marcador de 90 minutos entre paréntesis); los partidos cancelados/aplazados/abandonados y las líneas `N.N.` sin equipos se omiten como incidencias controladas. En ESPN los horarios son UTC, el marcador con penales excluye la tanda y los partidos aplazados/cancelados/abandonados/suspendidos se omiten como incidencias; los equipos internacionales se guardan sin país. En BrazilianFootball los nombres `Equipo / UF` se normalizan a `Equipo UF`, el horario local de Brasilia se convierte a UTC (UTC-3) y los empates conservan el marcador publicado sin tanda de penales.
 
 ### Comandos reales (Windows/PowerShell desde la raíz)
 
@@ -2198,6 +2208,14 @@ apps/analytics/.venv/Scripts/python -m matchmind.cli ingest --provider openfootb
 apps/analytics/.venv/Scripts/python -m matchmind.cli ingest --provider openfootball --all-competitions
 apps/analytics/.venv/Scripts/python -m matchmind.cli validate-data
 
+# Proveedores complementarios de temporadas recientes
+apps/analytics/.venv/Scripts/python -m matchmind.cli check --provider espn_public
+apps/analytics/.venv/Scripts/python -m matchmind.cli ingest --provider espn_public --dry-run
+apps/analytics/.venv/Scripts/python -m matchmind.cli ingest --provider espn_public
+apps/analytics/.venv/Scripts/python -m matchmind.cli check --provider brazilianfootball_data
+apps/analytics/.venv/Scripts/python -m matchmind.cli ingest --provider brazilianfootball_data --dry-run
+apps/analytics/.venv/Scripts/python -m matchmind.cli ingest --provider brazilianfootball_data
+
 # Backtest walk-forward y subida de la evaluación
 apps/analytics/.venv/Scripts/python -m matchmind.cli backtest --competition en.1 --min-train 80 --window 10 --upload
 
@@ -2218,18 +2236,20 @@ cd apps/analytics
 ### Decisiones de frontend
 
 - Next.js 16 (App Router) + Tailwind CSS v4; interfaz en español y sin mocks: todas las pantallas consumen datos reales de la API.
+- Sistema visual propio y sobrio: tipografía **Geist Sans/Mono** (`geist`), rampa neutra slate, un único acento verde, iconografía `lucide-react` consistente y controles unificados (`.btn`, `.input`, `.select`, `.textarea`, `.panel`, `.inset`).
+- Navegación lateral en escritorio y menú desplegable accesible en móvil/tablet (estado activo, cierre con Escape y enlace «Saltar al contenido»); en vistas maestro-detalle el detalle se muestra primero en pantallas pequeñas.
 - **TanStack Query** para fetching, caché, invalidación y polling de importaciones y análisis activos.
-- **Recharts** para el gráfico de barras 1X2, marcadores probables, curva de calibración y comparativas visuales.
+- **Recharts** para el gráfico de barras 1X2, marcadores probables, curva de calibración y comparativas visuales, con colores alineados a los tokens de la interfaz.
 - Componentes compartidos para estados de carga, vacío y error; enlaces profundos por query string (`/centro-datos?run=`, `/partidos?fixture=`, `/predicciones?prediction=`, `/analista-ia?analysis=`, `/equipos?team=`).
 
 ### Cobertura de datos y limitaciones conocidas
 
-- Fuente: OpenFootball (licencia CC0-1.0): recursos JSON de `openfootball/football.json` y archivos Football.TXT de los repositorios `south-america`, `champions-league`, `england`, `espana`, `italy`, `world` y `world.more`. Importadas las 29 competiciones del catálogo (ver §28.1) con 179 temporadas, 1.210 equipos y 55.761 partidos; los snapshots originales quedan en `data/raw/openfootball/{season}/{competition}.{json|txt}` (179 archivos, incluido el `en.1.json` previo).
+- Fuentes: OpenFootball (CC0-1.0) como base histórica (29 competiciones, 179 temporadas, 55.761 partidos; snapshots en `data/raw/openfootball/{season}/{competition}.{json|txt}`, incluido el `en.1.json` previo), más ESPN Public Scoreboard (`espn_public`, 19 competiciones y 29 temporadas recientes, `NEEDS_REVIEW`) y BrazilianFootball/Data (`brazilianfootball_data`, Copa do Brasil 2024 y 2026, CC BY 4.0 con atribución). Totales actuales: 29 competiciones, 210 temporadas, 1.824 equipos, 62.821 partidos y 224 archivos crudos. El detalle de cobertura y licencias está en §28.1, `docs/data-sources/providers.md` y `docs/data-sources/licenses.md`.
 - La importación completa puede lanzarse desde el Centro de datos o con `--all-competitions`; el formulario permite filtrar por país/tipo, marcar competiciones concretas, usar «Solo la liga» o «Por defecto» y dejar temporadas vacías para importar todas las disponibles. Si se seleccionan varias competiciones, el selector de temporadas del Explorador y el calendario se filtran de forma coherente.
 - Solo se dispone de calendario y marcadores (más ronda/fase y hora cuando la fuente existe): no hay xG, tiros, posesión, alineaciones, lesiones, sanciones ni cuotas. El resultado del modelo lo declara en `missingFields` y limita la calidad de datos. La hora de Football.TXT se interpreta como UTC sin conversión.
 - En competiciones internacionales los equipos con sufijo de país (`Arsenal FC (ENG)`) comparten identidad con su liga doméstica cuando el nombre normalizado coincide; si la fuente usa un nombre distinto, pueden quedar como entidades separadas y registrarse una colisión de alias (26 incidencias en la importación completa), sin fusionar automáticamente.
 - El único modelo es el baseline Poisson (`poisson-baseline-1`). No hay baseline ML ni XGBoost todavía; el backtest compara el modelo frente a un baseline empírico de frecuencias base. `Baseline ML evaluado antes de XGBoost` permanece sin marcar.
-- La UI se verificó en Chromium de escritorio; no se probó en otros navegadores ni en móvil (fuera de alcance).
+- La UI se verificó en Chromium con datos reales en escritorio y en ancho móvil/tablet (navegación desplegable, vistas maestro-detalle y estados de carga/error); no se probó en otros navegadores.
 - La importación descarga archivos remotos de OpenFootball; sin red, dry-run/importación fallan de forma controlada mientras el resto de la plataforma sigue operativa. Los huecos de cobertura de la fuente se detallan en §28.1 y no se rellenan con datos simulados.
 - Jugadores y Simulador de alineaciones permanecen como marcadores de posición fuera del alcance actual.
 - `qwen3.5:4b` corre en local con Ollama; la validación de explicaciones comprueba los porcentajes citados contra el resultado guardado, pero no sustituye la revisión humana. Ollama sigue siendo opcional y su ausencia no bloquea la plataforma.
@@ -2239,5 +2259,5 @@ cd apps/analytics
 
 1. Baseline ML (regresión logística 1X2 con features temporales) evaluado en walk-forward frente al baseline empírico antes de considerar XGBoost.
 2. Pruebas e2e automatizadas del flujo completo (ingestión → análisis → explicación) y pruebas de componentes web.
-3. Páginas de detalle de competición/temporada y ampliación de copas cuando la fuente publique nuevas temporadas (Copa Colombia, Copa MX, copas europeas y nacionales 2025-26).
+3. Páginas de detalle de competición/temporada y ampliación de copas cuando la fuente publique nuevas temporadas (Copa Colombia, Copa MX, `it.3a/b/c` recientes), además de resolver la revisión legal de ESPN antes de habilitar su uso comercial o de entrenamiento ML.
 

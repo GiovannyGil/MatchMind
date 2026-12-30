@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { CalendarDays, Check, Globe2, Search, Trophy } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
+import { CalendarDays, Globe2, Search, Trophy, X } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
@@ -17,17 +18,39 @@ import {
   sortCompetitionCountries,
 } from '@/lib/competitions';
 import { useCompetitions, useFixtures, useSeasons } from '@/lib/queries';
-import { formatDateTime, formatNumber } from '@/lib/format';
+import { formatDate, formatDateTime, formatNumber, formatTime } from '@/lib/format';
+
+interface ActiveFilter {
+  key: string;
+  label: string;
+  onRemove: () => void;
+}
+
+function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onRemove}
+      className="inline-flex h-7 items-center gap-1.5 rounded-[6px] border border-border bg-surface-elevated px-2.5 text-xs text-text-primary transition-colors hover:border-border-strong hover:bg-surface-hover"
+      aria-label={`Quitar filtro ${label}`}
+    >
+      {label}
+      <X size={12} strokeWidth={1.5} aria-hidden="true" className="text-text-muted" />
+    </button>
+  );
+}
 
 export function ExplorerView() {
+  const searchParams = useSearchParams();
+  const initialSearch = searchParams.get('search')?.trim() ?? '';
   const [country, setCountry] = useState('');
   const [type, setType] = useState('');
   const [selectedCompetitionIds, setSelectedCompetitionIds] = useState<string[]>([]);
   const [seasonId, setSeasonId] = useState('');
   const [status, setStatus] = useState('');
   const [order, setOrder] = useState<'asc' | 'desc'>('desc');
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState(initialSearch);
+  const [search, setSearch] = useState(initialSearch);
   const [page, setPage] = useState(1);
 
   const competitions = useCompetitions({ pageSize: 100 });
@@ -92,6 +115,9 @@ export function ExplorerView() {
     order,
   });
 
+  const seasonItems = seasons.data?.items ?? [];
+  const selectedSeason = seasonItems.find((season) => season.id === seasonId) ?? null;
+
   function resetPage() {
     setPage(1);
   }
@@ -137,391 +163,573 @@ export function ExplorerView() {
     resetPage();
   }
 
+  function clearAllFilters() {
+    setCountry('');
+    setType('');
+    setSelectedCompetitionIds([]);
+    setSeasonId('');
+    setStatus('');
+    setOrder('desc');
+    setSearchInput('');
+    setSearch('');
+    resetPage();
+  }
+
   const activeCompetitionCount = allVisibleSelected
     ? visibleCompetitions.length
     : selectedCompetitionIds.length;
+  const hasAnyFilter =
+    Boolean(country || type || selectedCompetitionIds.length > 0 || seasonId || status || search);
+
+  const activeFilters: ActiveFilter[] = [];
+  if (country) {
+    activeFilters.push({
+      key: 'country',
+      label: country,
+      onRemove: () => handleCountryChange(''),
+    });
+  }
+  if (type) {
+    activeFilters.push({
+      key: 'type',
+      label: competitionTypeLabel(type),
+      onRemove: () => handleTypeChange(''),
+    });
+  }
+  if (selectedCompetitionIds.length > 0) {
+    activeFilters.push({
+      key: 'competitions',
+      label: `${selectedCompetitionIds.length} competiciones seleccionadas`,
+      onRemove: selectAllVisible,
+    });
+  }
+  if (seasonId) {
+    activeFilters.push({
+      key: 'season',
+      label: selectedSeason
+        ? `${selectedSeason.competition?.name ?? 'Temporada'} · ${selectedSeason.label}`
+        : 'Temporada',
+      onRemove: () => {
+        setSeasonId('');
+        resetPage();
+      },
+    });
+  }
+  if (status) {
+    activeFilters.push({
+      key: 'status',
+      label: status === 'FINISHED' ? 'Finalizados' : status === 'SCHEDULED' ? 'Programados' : status,
+      onRemove: () => {
+        setStatus('');
+        resetPage();
+      },
+    });
+  }
+  if (search) {
+    activeFilters.push({
+      key: 'search',
+      label: `«${search}»`,
+      onRemove: () => {
+        setSearch('');
+        setSearchInput('');
+        resetPage();
+      },
+    });
+  }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Explorador de fútbol"
-        description="Competiciones, temporadas y calendario de partidos importados. Filtra por país, tipo de competición o selecciona competiciones concretas y abre cualquier encuentro en Match Center."
+        description="Competiciones, temporadas y calendario de partidos importados. Acota por país, tipo o competiciones concretas y abre cualquier encuentro en Partidos."
       />
 
-      <Panel
-        title="Competiciones"
-        description="Elige un país y un tipo, o marca las competiciones que quieras ver. «Solo la liga» deja únicamente la primera división."
-      >
-        {competitions.isLoading ? <LoadingBlock label="Cargando competiciones…" /> : null}
-        {competitions.isError ? (
-          <ErrorBanner
-            error={competitions.error}
-            onRetry={() => void competitions.refetch()}
-            title="No se pudieron cargar las competiciones"
-          />
-        ) : null}
-        {competitions.data && competitions.data.items.length === 0 ? (
-          <EmptyState
-            icon={Trophy}
-            title="Sin competiciones importadas"
-            description="Ve al Centro de datos y lanza una importación real para empezar a explorar."
-            action={
-              <Link
-                href="/centro-datos"
-                className="inline-flex h-9 items-center rounded-md bg-primary px-3.5 text-sm font-medium text-background transition-colors hover:bg-primary-hover"
-              >
-                Ir al Centro de datos
-              </Link>
-            }
-          />
-        ) : null}
-        {competitions.data && competitions.data.items.length > 0 ? (
-          <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <label
-                  htmlFor="explorer-country"
-                  className="block text-[11px] text-text-secondary"
-                >
-                  País
-                </label>
-                <select
-                  id="explorer-country"
-                  value={country}
-                  onChange={(event) => handleCountryChange(event.target.value)}
-                  className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2.5 text-sm text-text-primary"
-                >
-                  <option value="">Todos los países</option>
-                  <optgroup label="Países">
-                    {countryGroups.domestic.map((name) => (
-                      <option key={name} value={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </optgroup>
-                  {countryGroups.international.length > 0 ? (
-                    <optgroup label="Organismos internacionales">
-                      {countryGroups.international.map((name) => (
+      <div className="grid gap-6 xl:grid-cols-[296px_minmax(0,1fr)]">
+        <aside className="min-w-0 space-y-4">
+          <Panel
+            title="Filtros de competición"
+            description="Sin selección manual se muestran todas las competiciones visibles."
+          >
+            {competitions.isLoading ? <LoadingBlock label="Cargando competiciones…" /> : null}
+            {competitions.isError ? (
+              <ErrorBanner
+                error={competitions.error}
+                onRetry={() => void competitions.refetch()}
+                title="No se pudieron cargar las competiciones"
+              />
+            ) : null}
+            {competitions.data && competitions.data.items.length === 0 ? (
+              <EmptyState
+                icon={Trophy}
+                title="Sin competiciones importadas"
+                description="Ve al Centro de datos y lanza una importación real para empezar a explorar."
+                action={
+                  <Link href="/centro-datos" className="btn btn-primary btn-sm">
+                    Ir al Centro de datos
+                  </Link>
+                }
+              />
+            ) : null}
+            {competitions.data && competitions.data.items.length > 0 ? (
+              <div className="space-y-4">
+                <div>
+                  <label htmlFor="explorer-country" className="label">
+                    País
+                  </label>
+                  <select
+                    id="explorer-country"
+                    value={country}
+                    onChange={(event) => handleCountryChange(event.target.value)}
+                    className="select"
+                  >
+                    <option value="">Todos los países</option>
+                    <optgroup label="Países">
+                      {countryGroups.domestic.map((name) => (
                         <option key={name} value={name}>
                           {name}
                         </option>
                       ))}
                     </optgroup>
-                  ) : null}
-                </select>
-              </div>
+                    {countryGroups.international.length > 0 ? (
+                      <optgroup label="Organismos internacionales">
+                        {countryGroups.international.map((name) => (
+                          <option key={name} value={name}>
+                            {name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ) : null}
+                  </select>
+                </div>
 
+                <div>
+                  <label htmlFor="explorer-type" className="label">
+                    Tipo
+                  </label>
+                  <select
+                    id="explorer-type"
+                    value={type}
+                    onChange={(event) => handleTypeChange(event.target.value)}
+                    className="select"
+                  >
+                    <option value="">Todos los tipos</option>
+                    {COMPETITION_TYPE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={selectAllVisible}
+                    aria-pressed={allVisibleSelected}
+                    className={`btn btn-sm ${
+                      allVisibleSelected
+                        ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15'
+                        : 'btn-secondary'
+                    }`}
+                  >
+                    Todas
+                  </button>
+                  <button
+                    type="button"
+                    onClick={selectOnlyTopLeagues}
+                    disabled={topLeagueIds.length === 0}
+                    aria-pressed={
+                      selectedCompetitionIds.length > 0 &&
+                      topLeagueIds.length === selectedCompetitionIds.length &&
+                      topLeagueIds.every((id) => selectedSet.has(id))
+                    }
+                    className="btn btn-secondary btn-sm"
+                  >
+                    <Globe2 size={14} strokeWidth={1.5} aria-hidden="true" />
+                    {country ? 'Solo la liga' : 'Primeras divisiones'}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 text-xs text-text-secondary">
+                  <p className="tabular-nums">
+                    <span className="text-text-primary">{activeCompetitionCount}</span> de{' '}
+                    {visibleCompetitions.length} visibles
+                  </p>
+                  {selectedCompetitionIds.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={selectAllVisible}
+                      className="link text-xs"
+                    >
+                      Quitar selección
+                    </button>
+                  ) : null}
+                </div>
+
+                {visibleCompetitions.length === 0 ? (
+                  <EmptyState
+                    compact
+                    icon={Trophy}
+                    title="Sin competiciones con estos filtros"
+                    description="Prueba con otro país o tipo de competición."
+                  />
+                ) : (
+                  <div className="max-h-[340px] overflow-y-auto rounded-[10px] border border-border bg-background/50">
+                    <ul className="divide-y divide-border/70">
+                      {visibleCompetitions.map((competition) => {
+                        const active = allVisibleSelected || selectedSet.has(competition.id);
+                        return (
+                          <li key={competition.id}>
+                            <label
+                              className={`flex cursor-pointer items-start gap-2.5 px-3 py-2.5 transition-colors ${
+                                active && !allVisibleSelected
+                                  ? 'bg-surface-elevated/70'
+                                  : 'hover:bg-surface-elevated/40'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={active}
+                                onChange={() => toggleCompetition(competition.id)}
+                                className="mt-0.5 size-4 shrink-0 accent-[var(--color-primary)]"
+                              />
+                              <span className="min-w-0">
+                                <span className="block text-[13px] font-medium leading-snug text-text-primary">
+                                  {competition.name}
+                                </span>
+                                <span className="mt-0.5 block text-xs leading-relaxed text-text-secondary">
+                                  {competition.country ?? 'Sin país'} ·{' '}
+                                  {competitionTypeLabel(competition.type)} ·{' '}
+                                  {formatNumber(competition.seasonsCount ?? 0)} temp. ·{' '}
+                                  {formatNumber(competition.fixturesCount ?? 0)} partidos
+                                </span>
+                              </span>
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </Panel>
+
+          <p className="px-1 text-xs leading-relaxed text-text-muted">
+            ¿Faltan temporadas o competiciones? Revisa la cobertura en el{' '}
+            <Link href="/centro-datos" className="link">
+              Centro de datos
+            </Link>
+          </p>
+        </aside>
+
+        <div className="min-w-0 space-y-6">
+          <Panel
+            title="Calendario y resultados"
+            description="Filtra por temporada, estado o texto libre. Selecciona un encuentro para abrirlo en Partidos."
+            actions={
+              fixtures.data ? (
+                <span className="font-mono text-xs tabular-nums text-text-muted">
+                  {fixtures.isFetching ? 'Actualizando… · ' : ''}
+                  {formatNumber(fixtures.data.total)} partidos
+                </span>
+              ) : null
+            }
+          >
+            <form
+              className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setSearch(searchInput.trim());
+                resetPage();
+              }}
+            >
               <div>
-                <label htmlFor="explorer-type" className="block text-[11px] text-text-secondary">
-                  Tipo
+                <label htmlFor="explorer-season" className="label">
+                  Temporada
                 </label>
                 <select
-                  id="explorer-type"
-                  value={type}
-                  onChange={(event) => handleTypeChange(event.target.value)}
-                  className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2.5 text-sm text-text-primary"
+                  id="explorer-season"
+                  value={seasonId}
+                  onChange={(event) => {
+                    setSeasonId(event.target.value);
+                    resetPage();
+                  }}
+                  className="select"
                 >
-                  <option value="">Todos los tipos</option>
-                  {COMPETITION_TYPE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
+                  <option value="">Todas las temporadas</option>
+                  {seasonItems.map((season) => (
+                    <option key={season.id} value={season.id}>
+                      {season.competition ? `${season.competition.name} · ` : ''}
+                      {season.label}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div className="flex items-end gap-2 sm:col-span-2">
+              <div>
+                <label htmlFor="explorer-status" className="label">
+                  Estado
+                </label>
+                <select
+                  id="explorer-status"
+                  value={status}
+                  onChange={(event) => {
+                    setStatus(event.target.value);
+                    resetPage();
+                  }}
+                  className="select"
+                >
+                  <option value="">Todos</option>
+                  <option value="SCHEDULED">Programados</option>
+                  <option value="FINISHED">Finalizados</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="explorer-order" className="label">
+                  Orden por fecha
+                </label>
+                <select
+                  id="explorer-order"
+                  value={order}
+                  onChange={(event) => {
+                    setOrder(event.target.value as 'asc' | 'desc');
+                    resetPage();
+                  }}
+                  className="select"
+                >
+                  <option value="desc">Más recientes primero</option>
+                  <option value="asc">Más antiguos primero</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="explorer-search" className="label">
+                  Buscar equipo
+                </label>
+                <div className="flex gap-2">
+                  <div className="relative min-w-0 flex-1">
+                    <Search
+                      size={15}
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
+                    />
+                    <input
+                      id="explorer-search"
+                      type="search"
+                      value={searchInput}
+                      onChange={(event) => setSearchInput(event.target.value)}
+                      placeholder="Arsenal, Liverpool…"
+                      className="input pl-9"
+                    />
+                  </div>
+                  <button type="submit" className="btn btn-secondary shrink-0">
+                    Buscar
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            {activeFilters.length > 0 ? (
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                <span className="text-xs text-text-muted">Filtros activos</span>
+                {activeFilters.map((filter) => (
+                  <FilterChip
+                    key={filter.key}
+                    label={filter.label}
+                    onRemove={filter.onRemove}
+                  />
+                ))}
                 <button
                   type="button"
-                  onClick={selectAllVisible}
-                  aria-pressed={allVisibleSelected}
-                  className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors ${
-                    allVisibleSelected
-                      ? 'border-primary/50 bg-primary/10 text-primary'
-                      : 'border-border text-text-primary hover:bg-surface-elevated'
-                  }`}
+                  onClick={clearAllFilters}
+                  className="ml-auto text-xs text-text-secondary transition-colors hover:text-text-primary"
                 >
-                  Todas las competiciones
-                </button>
-                <button
-                  type="button"
-                  onClick={selectOnlyTopLeagues}
-                  disabled={topLeagueIds.length === 0}
-                  aria-pressed={
-                    selectedCompetitionIds.length > 0 &&
-                    topLeagueIds.length === selectedCompetitionIds.length &&
-                    topLeagueIds.every((id) => selectedSet.has(id))
-                  }
-                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-xs font-medium text-text-primary transition-colors hover:bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <Globe2 size={13} strokeWidth={1.5} aria-hidden="true" />
-                  {country ? 'Solo la liga' : 'Solo primeras divisiones'}
+                  Limpiar todo
                 </button>
               </div>
-            </div>
+            ) : null}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
-              <p>
-                <span className="font-medium text-text-primary">
-                  {formatNumber(activeCompetitionCount)}
-                </span>{' '}
-                de {formatNumber(visibleCompetitions.length)} competiciones visibles
-                {country ? ` · ${country}` : ''}
-                {type ? ` · ${competitionTypeLabel(type)}` : ''}
-              </p>
-              {selectedCompetitionIds.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={selectAllVisible}
-                  className="text-primary hover:underline"
-                >
-                  Quitar selección manual
-                </button>
+            <div className="mt-5">
+              {fixtures.isLoading ? <LoadingBlock label="Cargando partidos…" /> : null}
+              {fixtures.isError ? (
+                <ErrorBanner
+                  error={fixtures.error}
+                  onRetry={() => void fixtures.refetch()}
+                  title="No se pudo cargar el calendario"
+                />
+              ) : null}
+              {fixtures.data && fixtures.data.items.length === 0 ? (
+                <EmptyState
+                  compact
+                  icon={CalendarDays}
+                  title="Sin partidos con estos filtros"
+                  description="Prueba a limpiar la búsqueda o seleccionar otro país, tipo, competición o temporada."
+                  action={
+                    hasAnyFilter ? (
+                      <button type="button" onClick={clearAllFilters} className="btn btn-secondary btn-sm">
+                        Limpiar filtros
+                      </button>
+                    ) : undefined
+                  }
+                />
+              ) : null}
+              {fixtures.data && fixtures.data.items.length > 0 ? (
+                <div className="space-y-4">
+                  <div className="hidden overflow-x-auto md:block">
+                    <table className="w-full border-collapse text-left text-sm">
+                      <thead className="table-head">
+                        <tr>
+                          <th>Fecha</th>
+                          <th>Encuentro</th>
+                          <th>Competición</th>
+                          <th className="text-center">Marcador</th>
+                          <th>Estado</th>
+                          <th className="text-right">Predicción</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {fixtures.data.items.map((fixture) => {
+                          const hasScore =
+                            fixture.status === 'FINISHED' &&
+                            fixture.homeScore !== null &&
+                            fixture.awayScore !== null;
+                          return (
+                            <tr
+                              key={fixture.id}
+                              className="border-b border-border/70 transition-colors last:border-0 hover:bg-surface-elevated/40"
+                            >
+                              <td className="table-cell whitespace-nowrap align-top">
+                                <span className="block text-xs text-text-primary">
+                                  {formatDate(fixture.scheduledAt)}
+                                </span>
+                                <span className="mt-0.5 block font-mono text-xs tabular-nums text-text-muted">
+                                  {formatTime(fixture.scheduledAt)}
+                                </span>
+                              </td>
+                              <td className="table-cell">
+                                <Link
+                                  href={`/partidos?fixture=${fixture.id}`}
+                                  className="text-[13px] font-medium text-text-primary transition-colors hover:text-primary"
+                                >
+                                  {fixture.homeTeam.name}{' '}
+                                  <span className="font-normal text-text-muted">vs</span>{' '}
+                                  {fixture.awayTeam.name}
+                                </Link>
+                                {fixture.round ? (
+                                  <span className="mt-0.5 block text-xs text-text-muted">
+                                    {/^matchday/i.test(fixture.round)
+                                      ? fixture.round
+                                      : `Jornada ${fixture.round}`}
+                                  </span>
+                                ) : null}
+                              </td>
+                              <td className="table-cell align-top">
+                                <span className="block text-xs text-text-secondary">
+                                  {fixture.competition.name}
+                                </span>
+                                <span className="mt-0.5 block text-xs text-text-muted">
+                                  {fixture.competition.country ?? 'Sin país'} ·{' '}
+                                  {competitionTypeLabel(fixture.competition.type)} ·{' '}
+                                  {fixture.season.label}
+                                </span>
+                              </td>
+                              <td className="table-cell whitespace-nowrap text-center">
+                                {hasScore ? (
+                                  <span className="font-mono text-sm font-medium tabular-nums text-text-primary">
+                                    {fixture.homeScore}–{fixture.awayScore}
+                                  </span>
+                                ) : (
+                                  <span className="text-text-muted">—</span>
+                                )}
+                              </td>
+                              <td className="table-cell">
+                                <StatusBadge status={fixture.status} />
+                              </td>
+                              <td className="table-cell text-right">
+                                {fixture.latestPredictionId ? (
+                                  <Link
+                                    href={`/predicciones?prediction=${fixture.latestPredictionId}`}
+                                    className="link text-xs"
+                                  >
+                                    Ver predicción
+                                  </Link>
+                                ) : (
+                                  <span className="text-xs text-text-muted">—</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <ul className="space-y-2 md:hidden">
+                    {fixtures.data.items.map((fixture) => {
+                      const hasScore =
+                        fixture.status === 'FINISHED' &&
+                        fixture.homeScore !== null &&
+                        fixture.awayScore !== null;
+                      return (
+                        <li key={fixture.id} className="inset p-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-xs tabular-nums text-text-secondary">
+                              {formatDateTime(fixture.scheduledAt)}
+                            </span>
+                            <StatusBadge status={fixture.status} />
+                          </div>
+                          <Link
+                            href={`/partidos?fixture=${fixture.id}`}
+                            className="mt-2 block text-sm font-medium leading-snug text-text-primary hover:text-primary"
+                          >
+                            {fixture.homeTeam.name}{' '}
+                            <span className="font-normal text-text-muted">vs</span>{' '}
+                            {fixture.awayTeam.name}
+                          </Link>
+                          <p className="mt-1 text-xs text-text-secondary">
+                            {fixture.competition.name} · {fixture.season.label}
+                          </p>
+                          <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/70 pt-2 text-xs">
+                            <span className="text-text-muted">
+                              {fixture.round
+                                ? /^matchday/i.test(fixture.round)
+                                  ? fixture.round
+                                  : `Jornada ${fixture.round}`
+                                : (fixture.competition.country ?? 'Sin país')}
+                            </span>
+                            {hasScore ? (
+                              <span className="font-mono text-sm font-medium tabular-nums text-text-primary">
+                                {fixture.homeScore}–{fixture.awayScore}
+                              </span>
+                            ) : fixture.latestPredictionId ? (
+                              <Link
+                                href={`/predicciones?prediction=${fixture.latestPredictionId}`}
+                                className="link"
+                              >
+                                Ver predicción
+                              </Link>
+                            ) : null}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+
+                  <Pagination
+                    page={fixtures.data.page}
+                    pageSize={fixtures.data.pageSize}
+                    total={fixtures.data.total}
+                    onPageChange={setPage}
+                  />
+                </div>
               ) : null}
             </div>
-
-            {visibleCompetitions.length === 0 ? (
-              <EmptyState
-                compact
-                icon={Trophy}
-                title="Sin competiciones con estos filtros"
-                description="Prueba con otro país o tipo de competición. También puedes volver a «Todas las competiciones»."
-              />
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {visibleCompetitions.map((competition) => {
-                  const active = allVisibleSelected || selectedSet.has(competition.id);
-                  return (
-                    <button
-                      key={competition.id}
-                      type="button"
-                      onClick={() => toggleCompetition(competition.id)}
-                      className={`rounded-xl border p-4 text-left transition-colors ${
-                        active
-                          ? 'border-primary/50 bg-primary/5'
-                          : 'border-border bg-background/40 hover:bg-surface-elevated'
-                      }`}
-                      aria-pressed={active}
-                    >
-                      <span className="flex items-start justify-between gap-2">
-                        <span className="text-sm font-medium text-text-primary">
-                          {competition.name}
-                        </span>
-                        <span
-                          className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border ${
-                            active
-                              ? 'border-primary bg-primary text-background'
-                              : 'border-border text-transparent'
-                          }`}
-                          aria-hidden="true"
-                        >
-                          <Check size={11} strokeWidth={2.5} />
-                        </span>
-                      </span>
-                      <p className="mt-0.5 text-xs text-text-secondary">
-                        {competition.country ?? 'Sin país'} ·{' '}
-                        {competitionTypeLabel(competition.type)}
-                        {competition.externalIds && competition.externalIds.length > 0
-                          ? ` · ${competition.externalIds.join(', ')}`
-                          : ''}
-                      </p>
-                      <p className="mt-3 text-xs tabular-nums text-text-secondary">
-                        {formatNumber(competition.seasonsCount ?? 0)} temporadas ·{' '}
-                        {formatNumber(competition.fixturesCount ?? 0)} partidos
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        ) : null}
-      </Panel>
-
-      <Panel
-        title="Calendario y resultados"
-        description="Filtra por competición, temporada, estado o texto libre."
-      >
-        <form
-          className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setSearch(searchInput.trim());
-            resetPage();
-          }}
-        >
-          <div>
-            <label htmlFor="explorer-season" className="block text-[11px] text-text-secondary">
-              Temporada
-            </label>
-            <select
-              id="explorer-season"
-              value={seasonId}
-              onChange={(event) => {
-                setSeasonId(event.target.value);
-                resetPage();
-              }}
-              className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2.5 text-sm text-text-primary"
-            >
-              <option value="">Todas</option>
-              {seasons.data?.items.map((season) => (
-                <option key={season.id} value={season.id}>
-                  {season.competition ? `${season.competition.name} · ` : ''}
-                  {season.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="explorer-status" className="block text-[11px] text-text-secondary">
-              Estado
-            </label>
-            <select
-              id="explorer-status"
-              value={status}
-              onChange={(event) => {
-                setStatus(event.target.value);
-                resetPage();
-              }}
-              className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2.5 text-sm text-text-primary"
-            >
-              <option value="">Todos</option>
-              <option value="SCHEDULED">Programados</option>
-              <option value="FINISHED">Finalizados</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="explorer-search" className="block text-[11px] text-text-secondary">
-              Buscar equipo
-            </label>
-            <div className="mt-1 flex gap-2">
-              <input
-                id="explorer-search"
-                type="search"
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Arsenal, Liverpool…"
-                className="h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-2.5 text-sm text-text-primary placeholder:text-text-secondary/70"
-              />
-              <button
-                type="submit"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border text-text-primary transition-colors hover:bg-surface-elevated"
-                aria-label="Buscar"
-              >
-                <Search size={15} strokeWidth={1.5} aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="explorer-order" className="block text-[11px] text-text-secondary">
-              Orden por fecha
-            </label>
-            <select
-              id="explorer-order"
-              value={order}
-              onChange={(event) => {
-                setOrder(event.target.value as 'asc' | 'desc');
-                resetPage();
-              }}
-              className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2.5 text-sm text-text-primary"
-            >
-              <option value="desc">Más recientes primero</option>
-              <option value="asc">Más antiguos primero</option>
-            </select>
-          </div>
-        </form>
-
-        {fixtures.isLoading ? <LoadingBlock label="Cargando partidos…" /> : null}
-        {fixtures.isError ? (
-          <ErrorBanner
-            error={fixtures.error}
-            onRetry={() => void fixtures.refetch()}
-            title="No se pudo cargar el calendario"
-          />
-        ) : null}
-        {fixtures.data && fixtures.data.items.length === 0 ? (
-          <EmptyState
-            compact
-            icon={CalendarDays}
-            title="Sin partidos con estos filtros"
-            description="Prueba a limpiar la búsqueda o seleccionar otro país, tipo, competición o temporada."
-          />
-        ) : null}
-        {fixtures.data && fixtures.data.items.length > 0 ? (
-          <div className="space-y-3">
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-text-secondary">
-                    <th className="py-2 pr-3 font-medium">Fecha</th>
-                    <th className="py-2 pr-3 font-medium">Competición</th>
-                    <th className="py-2 pr-3 font-medium">Partido</th>
-                    <th className="py-2 pr-3 text-center font-medium">Marcador</th>
-                    <th className="py-2 pr-3 font-medium">Estado</th>
-                    <th className="py-2 pl-2 text-right font-medium">Predicción</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {fixtures.data.items.map((fixture) => (
-                    <tr key={fixture.id} className="hover:bg-surface-elevated/30">
-                      <td className="whitespace-nowrap py-2.5 pr-3 text-xs tabular-nums text-text-secondary">
-                        {formatDateTime(fixture.scheduledAt)}
-                      </td>
-                      <td className="py-2.5 pr-3 text-xs text-text-secondary">
-                        {fixture.competition.name}
-                        <span className="block text-[11px]">
-                          {fixture.competition.country ?? 'Sin país'} ·{' '}
-                          {competitionTypeLabel(fixture.competition.type)} · {fixture.season.label}
-                        </span>
-                      </td>
-                      <td className="py-2.5 pr-3">
-                        <Link
-                          href={`/partidos?fixture=${fixture.id}`}
-                          className="text-text-primary hover:text-primary"
-                        >
-                          {fixture.homeTeam.name}{' '}
-                          <span className="text-text-secondary">vs</span> {fixture.awayTeam.name}
-                        </Link>
-                      </td>
-                      <td className="whitespace-nowrap py-2.5 pr-3 text-center text-xs tabular-nums text-text-primary">
-                        {fixture.status === 'FINISHED' &&
-                        fixture.homeScore !== null &&
-                        fixture.awayScore !== null
-                          ? `${fixture.homeScore} – ${fixture.awayScore}`
-                          : '—'}
-                      </td>
-                      <td className="py-2.5 pr-3">
-                        <StatusBadge status={fixture.status} />
-                      </td>
-                      <td className="py-2.5 pl-2 text-right">
-                        {fixture.latestPredictionId ? (
-                          <Link
-                            href={`/predicciones?prediction=${fixture.latestPredictionId}`}
-                            className="text-xs text-primary hover:underline"
-                          >
-                            Ver predicción
-                          </Link>
-                        ) : (
-                          <span className="text-xs text-text-secondary">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <Pagination
-              page={fixtures.data.page}
-              pageSize={fixtures.data.pageSize}
-              total={fixtures.data.total}
-              onPageChange={setPage}
-            />
-          </div>
-        ) : null}
-      </Panel>
+          </Panel>
+        </div>
+      </div>
     </div>
   );
 }

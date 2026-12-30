@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { RotateCw } from 'lucide-react';
+import { LoaderCircle, RotateCw } from 'lucide-react';
 import type { HealthResponse } from '@matchmind/shared-types';
 import { API_BASE_URL, fetchHealth } from '@/services/api';
+import { formatTime } from '@/lib/format';
 
 type LoadState =
   | { kind: 'loading' }
@@ -12,16 +13,6 @@ type LoadState =
 
 function toErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'No se pudo contactar la API.';
-}
-
-function formatTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('es-CO', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).format(date);
 }
 
 export function SystemStatusCard() {
@@ -60,20 +51,20 @@ export function SystemStatusCard() {
   return (
     <section
       aria-labelledby="estado-sistema"
-      className="rounded-xl border border-border bg-surface p-5"
+      className="rounded-[14px] border border-border bg-surface p-5 sm:p-6"
     >
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 id="estado-sistema" className="text-sm font-medium text-text-primary">
+          <h2 id="estado-sistema" className="text-[15px] font-medium text-text-primary">
             Estado del sistema
           </h2>
-          <p className="mt-0.5 text-xs text-text-secondary">API y base de datos local</p>
+          <p className="mt-1 text-[13px] text-text-secondary">API y base de datos local</p>
         </div>
         <button
           type="button"
           onClick={refresh}
           disabled={isRefreshing}
-          className="flex size-8 items-center justify-center rounded-md border border-border text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
+          className="btn btn-secondary btn-icon btn-sm"
           aria-label="Comprobar de nuevo"
           title="Comprobar de nuevo"
         >
@@ -88,11 +79,15 @@ export function SystemStatusCard() {
 
       <div className="mt-4" role="status" aria-live="polite">
         {state.kind === 'loading' && (
-          <div className="space-y-2.5">
-            <div className="h-4 w-24 animate-pulse rounded bg-surface-elevated motion-reduce:animate-none" />
-            <div className="h-3 w-40 animate-pulse rounded bg-surface-elevated motion-reduce:animate-none" />
-            <div className="h-3 w-32 animate-pulse rounded bg-surface-elevated motion-reduce:animate-none" />
-          </div>
+          <p className="flex items-center gap-2 text-[13px] text-text-secondary">
+            <LoaderCircle
+              size={16}
+              strokeWidth={1.5}
+              aria-hidden="true"
+              className="animate-spin motion-reduce:animate-none"
+            />
+            Comprobando API…
+          </p>
         )}
 
         {state.kind === 'error' && (
@@ -103,16 +98,13 @@ export function SystemStatusCard() {
             </div>
             <p className="text-xs leading-relaxed text-text-secondary">
               {state.message} Verifica que el backend esté activo en{' '}
-              <code className="rounded bg-background px-1 py-0.5 text-[11px] text-text-primary">
-                {API_BASE_URL}
-              </code>
-              .
+              <code className="code">{API_BASE_URL}</code>.
             </p>
           </div>
         )}
 
         {state.kind === 'success' && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             <div className="flex items-center gap-2">
               <span
                 className={`size-2 rounded-full ${
@@ -124,26 +116,24 @@ export function SystemStatusCard() {
                 {state.data.status === 'ok' ? 'Operativa' : 'Operativa con advertencias'}
               </span>
             </div>
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
               <div>
-                <dt className="text-text-secondary">Servicio</dt>
-                <dd className="mt-0.5 font-medium text-text-primary">{state.data.service}</dd>
+                <dt className="text-text-muted">Servicio</dt>
+                <dd className="mt-0.5 font-mono text-text-primary">{state.data.service}</dd>
               </div>
               <div>
-                <dt className="text-text-secondary">Versión</dt>
-                <dd className="mt-0.5 font-medium tabular-nums text-text-primary">
-                  {state.data.version}
-                </dd>
+                <dt className="text-text-muted">Versión</dt>
+                <dd className="mt-0.5 tabular-nums text-text-primary">{state.data.version}</dd>
               </div>
               <div>
-                <dt className="text-text-secondary">Base de datos</dt>
-                <dd className="mt-0.5 font-medium text-text-primary">
+                <dt className="text-text-muted">Base de datos</dt>
+                <dd className="mt-0.5 text-text-primary">
                   {state.data.database === 'up' ? 'Disponible' : 'No disponible'}
                 </dd>
               </div>
               <div>
-                <dt className="text-text-secondary">Última comprobación</dt>
-                <dd className="mt-0.5 font-medium tabular-nums text-text-primary">
+                <dt className="text-text-muted">Última comprobación</dt>
+                <dd className="mt-0.5 tabular-nums text-text-primary">
                   {formatTime(state.data.timestamp)}
                 </dd>
               </div>

@@ -10,7 +10,7 @@ const STATUS_MAP: Record<string, { label: string; tone: Tone }> = {
   COMPLETED: { label: 'Completado', tone: 'success' },
   FAILED: { label: 'Fallido', tone: 'danger' },
   CANCELLED: { label: 'Cancelado', tone: 'neutral' },
-  DRY_RUN: { label: 'Dry run', tone: 'info' },
+  DRY_RUN: { label: 'Simulación', tone: 'info' },
   FULL: { label: 'Importación real', tone: 'success' },
   READY: { label: 'Listo', tone: 'success' },
   OFFLINE: { label: 'Sin conexión', tone: 'danger' },
@@ -26,10 +26,10 @@ const STATUS_MAP: Record<string, { label: string; tone: Tone }> = {
 };
 
 const TONE_CLASSES: Record<Tone, string> = {
-  success: 'border-success/30 bg-success/10 text-success',
-  warning: 'border-warning/30 bg-warning/10 text-warning',
-  danger: 'border-danger/30 bg-danger/10 text-danger',
-  info: 'border-info/30 bg-info/10 text-info',
+  success: 'border-success/25 bg-success/8 text-success',
+  warning: 'border-warning/25 bg-warning/8 text-warning',
+  danger: 'border-danger/25 bg-danger/8 text-danger',
+  info: 'border-info/25 bg-info/8 text-info',
   neutral: 'border-border bg-surface-elevated text-text-secondary',
 };
 
@@ -38,7 +38,7 @@ const DOT_CLASSES: Record<Tone, string> = {
   warning: 'bg-warning',
   danger: 'bg-danger',
   info: 'bg-info',
-  neutral: 'bg-text-secondary',
+  neutral: 'bg-text-muted',
 };
 
 interface StatusBadgeProps {
@@ -51,11 +51,11 @@ export function StatusBadge({ status, label, pulse = false }: StatusBadgeProps) 
   const key = (status ?? '').toUpperCase();
   const entry = STATUS_MAP[key] ?? { label: status ?? 'Desconocido', tone: 'neutral' as Tone };
   const display = label ?? entry.label;
-  const animate = pulse || key === 'RUNNING' || key === 'PENDING';
+  const animate = pulse || key === 'RUNNING';
 
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium ${TONE_CLASSES[entry.tone]}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-[6px] border px-2 py-0.5 text-xs font-medium ${TONE_CLASSES[entry.tone]}`}
     >
       <span
         aria-hidden="true"
@@ -69,7 +69,7 @@ export function StatusBadge({ status, label, pulse = false }: StatusBadgeProps) 
 export function ToneBadge({ tone, children }: { tone: Tone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium ${TONE_CLASSES[tone]}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-[6px] border px-2 py-0.5 text-xs font-medium ${TONE_CLASSES[tone]}`}
     >
       {children}
     </span>

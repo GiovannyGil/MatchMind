@@ -41,7 +41,7 @@ export const navigation: NavGroup[] = [
     items: [
       {
         href: '/explorador',
-        label: 'Explorador de fútbol',
+        label: 'Explorador',
         icon: BarChart3,
         description:
           'Competiciones, temporadas, equipos, jugadores, tablas, calendarios y resultados.',
